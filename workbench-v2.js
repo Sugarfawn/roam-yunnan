@@ -26,8 +26,9 @@
  const send=node('button','wb2-send','发送');send.type='submit';const stop=button('停止',()=>chatAbort?.abort(),'wb2-stop');stop.hidden=true;chatForm.append(input,stop,send);assistant.append(ah,profile,chatList,quick,chatForm);
  const ch=node('header','wb2-canvas-head'),tools=node('div','wb2-zoom-tools'),zoomLabel=node('span','','100%');tools.append(button('−',()=>zoom(scale-.1)),zoomLabel,button('＋',()=>zoom(scale+.1)),button('适合窗口',fit));
  const pendingButton=button('待安排',()=>{pool.hidden=!pool.hidden;},'wb2-pending-button');
+ const outingButton=button('途中调整',()=>openOuting(),'wb2-outing');
  const reviewButton=button('行程体检',()=>openReview(),'wb2-review');
- const controls=node('div','wb2-canvas-controls');controls.append(reviewButton,button('＋ 添加地点',()=>search(active)),pendingButton,button('重查交通',()=>$('#traffic-recheck').click()),tools);ch.append(node('span','','滚轮上下浏览 · 触控板捏合缩放 · 拖动卡片排序'),controls);
+ const controls=node('div','wb2-canvas-controls');controls.append(reviewButton,outingButton,button('＋ 添加地点',()=>search(active)),pendingButton,button('重查交通',()=>$('#traffic-recheck').click()),tools);ch.append(node('span','','滚轮上下浏览 · 触控板捏合缩放 · 拖动卡片排序'),controls);
  const viewport=node('div','wb2-viewport'),world=node('div','wb2-world'),pool=node('div','wb2-pool');pool.hidden=true;viewport.append(world);canvas.append(ch,viewport,pool);
  const timeline=node('div','wb2-timeline'),track=node('div','wb2-track'),rail=node('div');
  track.append(rail);track.tabIndex=0;track.setAttribute('aria-label','横向浏览行程');
@@ -205,6 +206,14 @@
   return (h?h+'小时':'')+(m||!h?m+'分钟':'');
  }
  function spanTime(low,high){return low===high?minutes(low):minutes(low)+' – '+minutes(high);}
+ function openOuting(index){
+  root.RoamOuting.open(index,active,(next,n)=>{
+   if(!C().update(next,'途中调整 · 第 '+n+' 天'))return false;
+   pending=null;invalidateProposals('路线已变更，请重新讨论最新安排。');
+   active=n-1;revealDay(active);
+   C().notify('第 '+n+' 天已更新，可通过「撤销」恢复。');return true;
+  });
+ }
  function openReview(day){
   if(budget.open)budget.close();
   root.RoamTripReview.open(day,next=>{
@@ -238,8 +247,8 @@
   if(!budget.open)budget.showModal();else if(restoreFocus)close.focus({preventScroll:true});
  }
  function refreshSummary(column,day){
-
-
+  const progress=column.querySelector('.wb2-progress');
+  if(progress)progress.textContent=root.RoamOuting.summary(plan,day);
   const badge=column.querySelector('.wb2-summary');
   if(!badge)return;
   const list=entries(day),a=F.assess(plan,day);
@@ -266,17 +275,20 @@
  function commit(actions,label){try{const next=E.apply(C().context().plan,actions);const ok=C().update(next,label);if(ok){pending=null;invalidateProposals('路线已手动调整，旧建议已失效。');}return ok;}catch(e){C().notify('未能移动地点：'+e.message);return false;}}
  function daySelection(index,key){active=index;C().setActiveDay(index);selected=key||'';mode='single';if(!view.map)collapse('map');else drawMap();requestAnimationFrame(()=>revealDay(index));for(const c of world.querySelectorAll('.wb2-card'))c.classList.toggle('selected',c.dataset.key===selected);}
  function card(day,entry,index){const n=node('article','wb2-card'+(selected===entry.key?' selected':''));n.tabIndex=0;n.dataset.key=entry.key;n.dataset.day=day.dayNumber;n.draggable=!entry.role;n.title=entry.role?'住宿起终点随入住日期固定，请用“编辑”修改住宿日期':'拖动此卡片调整当天顺序或移动到其他日期';n.style.setProperty('--day',colors[(day.dayNumber-1)%4]);
-  const heading=node('div','wb2-card-heading'),photo=entry.spot&&root.RoamAttractionPhotos?.[entry.id];if(photo){const img=node('img');img.src='/'+photo.src;img.alt=photo.subject||entry.name;img.draggable=false;img.loading='lazy';heading.append(img);}const copy=node('div','wb2-card-copy');copy.append(node('small','',entry.type==='personal'?(entry.place.kind==='hotel'?entry.role==='start'?'住宿出发':'返回住宿':entry.place.kind==='restaurant'?'用餐':'地图自选'):entry.spot.zone),node('h3','',entry.name));const t=day.timings?.[entry.key];copy.append(node('span','wb2-time',t?.start?t.start+'—'+t.end:entry.spot?.estimate?entry.spot.estimate.min+'—'+entry.spot.estimate.max+' 分钟 · 游览参考':'停留时间待安排'));const sequence=node('span','wb2-index',String(index+1).padStart(2,'0'));
+  const heading=node('div','wb2-card-heading'),photo=entry.spot&&root.RoamAttractionPhotos?.[entry.id];if(photo){const img=node('img');img.src='/'+photo.src;img.alt=photo.subject||entry.name;img.draggable=false;img.loading='lazy';heading.append(img);}const copy=node('div','wb2-card-copy');copy.append(node('small','',entry.type==='personal'?(entry.place.kind==='hotel'?entry.role==='start'?'住宿出发':'返回住宿':entry.place.kind==='restaurant'?'用餐':'地图自选'):entry.spot.zone),node('h3','',entry.name));const t=day.timings?.[entry.key];copy.append(node('span','wb2-time',t?.start?t.start+'—'+t.end:entry.spot?.estimate?entry.spot.estimate.min+'—'+entry.spot.estimate.max+' 分钟 · 游览参考':'停留时间待安排'));const done=day.outing?.completed?.[index]===entry.key;
+  const sequence=node('span','wb2-index',done?'✓':String(index+1).padStart(2,'0'));
+  if(done){n.classList.add('wb2-done');sequence.setAttribute('aria-label','已完成');n.draggable=false;n.title='已完成，在途中调整中可更正进度';}
   copy.querySelector('h3').prepend(sequence);
   heading.append(copy);
   if(entry.type==='attraction')heading.append(root.RoamSpotDetails.button(entry.spot));
   n.append(heading);
   const detail=plan.ai?.dayNotes?.find(d=>d.dayNumber===day.dayNumber)?.stopNotes?.find(x=>x.id===entry.id);if(detail)n.append(node('p','wb2-stop-tip',(detail.period?detail.period+' · ':'')+detail.note));if(t?.note)n.append(node('p','wb2-stop-tip',t.note));
   const actions=node('div','wb2-card-actions');actions.append(button('时间 / 备注',()=>{C().setActiveDay(day.dayNumber-1);root.RoamJourneyUI.openTiming(entry.key);}));
-  if(entry.type==='attraction'){actions.append(button('↑',()=>commit([{type:'reorder_stop',stopId:entry.id,position:Math.max(0,day.stops.indexOf(entry.id)-1)}],'调整当天顺序')),button('↓',()=>commit([{type:'reorder_stop',stopId:entry.id,position:Math.min(day.stops.length-1,day.stops.indexOf(entry.id)+1)}],'调整当天顺序')),button('待安排',()=>commit([{type:'defer_stop',stopId:entry.id}],'移回待安排')));}else actions.append(button('编辑',()=>root.RoamPlaceSearch.edit(entry.place)),button('移除',()=>C().actions.removePersonal(entry.place.id)));
+  if(done)actions.append(button('已完成',()=>openOuting(day.dayNumber-1)));
+  else if(entry.type==='attraction'){actions.append(button('↑',()=>commit([{type:'reorder_stop',stopId:entry.id,position:Math.max(0,day.stops.indexOf(entry.id)-1)}],'调整当天顺序')),button('↓',()=>commit([{type:'reorder_stop',stopId:entry.id,position:Math.min(day.stops.length-1,day.stops.indexOf(entry.id)+1)}],'调整当天顺序')),button('待安排',()=>commit([{type:'defer_stop',stopId:entry.id}],'移回待安排')));}else actions.append(button('编辑',()=>root.RoamPlaceSearch.edit(entry.place)),button('移除',()=>C().actions.removePersonal(entry.place.id)));
   if(entry.type==='attraction'&&!plan.settings.poiBindings?.[entry.id])actions.append(button('确认位置',()=>root.RoamPlaceSearch.bind(entry.spot,poi=>{const next=clone(plan);next.settings.poiBindings=root.RoamPersonalPlaces.normalizeBindings({...next.settings.poiBindings,[entry.id]:poi});delete next.days[day.dayNumber-1].traffic;C().update(next,'确认地图位置：'+entry.name);}), 'wb2-bind'));
   n.append(actions);n.addEventListener('click',event=>{if(!event.target.closest('button,select'))daySelection(day.dayNumber-1,entry.key);});
-  n.addEventListener('dragstart',event=>{if(entry.role){event.preventDefault();return;}drag={entry,day:day.dayNumber};event.dataTransfer.setData('text/plain',entry.key);event.dataTransfer.effectAllowed='move';n.classList.add('dragging');});n.addEventListener('dragend',()=>{drag=null;world.querySelectorAll('.drop-before,.drop-after').forEach(x=>x.classList.remove('drop-before','drop-after'));n.classList.remove('dragging');if(redrawAfterDrag){redrawAfterDrag=false;renderBoard();}});
+  n.addEventListener('dragstart',event=>{if(done||entry.role){event.preventDefault();return;}drag={entry,day:day.dayNumber};event.dataTransfer.setData('text/plain',entry.key);event.dataTransfer.effectAllowed='move';n.classList.add('dragging');});n.addEventListener('dragend',()=>{drag=null;world.querySelectorAll('.drop-before,.drop-after').forEach(x=>x.classList.remove('drop-before','drop-after'));n.classList.remove('dragging');if(redrawAfterDrag){redrawAfterDrag=false;renderBoard();}});
   n.addEventListener('dragover',event=>{if(!drag)return;event.preventDefault();event.stopPropagation();const after=event.clientY>n.getBoundingClientRect().top+n.getBoundingClientRect().height/2;n.classList.toggle('drop-before',!after);n.classList.toggle('drop-after',after);});n.addEventListener('dragleave',()=>n.classList.remove('drop-before','drop-after'));n.addEventListener('drop',event=>{event.preventDefault();event.stopPropagation();const after=event.clientY>n.getBoundingClientRect().top+n.getBoundingClientRect().height/2;n.classList.remove('drop-before','drop-after');drop(day,entry.key,after);});return n;
  }
  function drop(day,targetKey,after=false){if(!drag)return;const current=C().context().plan;const latest=current.days.find(d=>d.dayNumber===day.dayNumber);const e=drag.entry;if(!latest||targetKey===e.key){drag=null;return;}const list=F.entries(latest,current.settings).filter(x=>x.key!==e.key);let at=targetKey?list.findIndex(x=>x.key===targetKey):-1;if(at>=0&&after)at++;const beforeKey=at>=0?list[at]?.key:undefined;const before=list.slice(0,at<0?list.length:at);const position=before.filter(x=>x.type==='attraction').length;drag=null;const actions=e.type==='personal'?[{type:'move_personal',placeId:e.place.id,toDay:latest.dayNumber,beforeKey}]:[{type:'move_stop',stopId:e.id,toDay:latest.dayNumber,position,beforeKey}];commit(actions,'拖动调整地点与顺序');if(redrawAfterDrag){redrawAfterDrag=false;renderBoard();}}
@@ -285,7 +297,12 @@
  }
  function renderBoard(){if(drag){redrawAfterDrag=true;return;}const scrolls=[...world.querySelectorAll('.wb2-day-body')].map(x=>x.scrollTop);world.replaceChildren();world.style.width=(plan.days.length*290+(plan.days.length-1)*22)+'px';
   plan.days.forEach((day,i)=>{const column=node('section','wb2-day');column.style.setProperty('--day',colors[i%4]);const head=node('header','wb2-day-head'),date=M.dayDate(plan.settings.startDate,i);const row=node('div','wb2-day-date');row.append(button(date?date.slice(5).replace('-','.'):'Day '+(i+1),()=>daySelection(i),'wb2-date-badge'),node('span','',date?new Date(date+'T12:00:00').toLocaleDateString('zh-CN',{weekday:'long'}):'第 '+(i+1)+' 天'),button(plan.lockedDays?.includes(i+1)?'已锁定':'锁定',()=>commit([{type:'lock_day',day:i+1,locked:!plan.lockedDays?.includes(i+1)}],'修改日期锁定'),'wb2-lock'));
-   head.append(row,node('h3','',plan.planningMode==='manual'&&entries(day).length?entries(day).slice(0,2).map(e=>e.name).join(' · '):day.theme||day.zone||'自由安排'));const ai=plan.ai?.dayNotes?.find(n=>n.dayNumber===i+1);const explanation=node('details','wb2-day-reason');explanation.append(node('summary','','安排理由与提醒'),node('p','',ai?.reason||day.why||'按自己的节奏安排。'));if(ai?.tips?.length)ai.tips.forEach(t=>explanation.append(node('p','',t)));if(ai?.alternative)explanation.append(node('p','','备选：'+ai.alternative));head.append(daySummary(day),explanation);if(day.startTime)head.append(node('span','wb2-start','计划 '+day.startTime+' 出发'));if(day.routeReview)head.append(node('p','wb2-day-note',day.routeReview));if(day.note)head.append(node('p','wb2-day-note',day.note));column.append(head);refreshSummary(column,day);
+   head.append(row,node('h3','',plan.planningMode==='manual'&&entries(day).length?entries(day).slice(0,2).map(e=>e.name).join(' · '):day.theme||day.zone||'自由安排'));const ai=plan.ai?.dayNotes?.find(n=>n.dayNumber===i+1);const explanation=node('details','wb2-day-reason');explanation.append(node('summary','','安排理由与提醒'),node('p','',ai?.reason||day.why||'按自己的节奏安排。'));if(ai?.tips?.length)ai.tips.forEach(t=>explanation.append(node('p','',t)));if(ai?.alternative)explanation.append(node('p','','备选：'+ai.alternative));head.append(daySummary(day));
+   if(day.outing){
+    const progress=button('',()=>openOuting(i),'wb2-progress');
+    head.append(progress);
+   }
+   head.append(explanation);if(day.startTime)head.append(node('span','wb2-start','计划 '+day.startTime+' 出发'));if(day.routeReview)head.append(node('p','wb2-day-note',day.routeReview));if(day.note)head.append(node('p','wb2-day-note',day.note));column.append(head);refreshSummary(column,day);
    const body=node('div','wb2-day-body');const list=entries(day);list.forEach((e,j)=>{body.append(card(day,e,j));if(j<list.length-1){const leg=button(textLeg(day,e,list[j+1]),()=>{daySelection(i,e.key);root.RoamWorkbenchMap?.focusLeg?.(day.dayNumber,e.key,list[j+1].key);},'wb2-leg');body.append(leg);}});if(!list.length)body.append(node('div','wb2-empty-day',day.type==='transfer'?'城际转场，车次与接驳需单独确认':'拖入地点，或搜索想去的地方'));body.addEventListener('dragover',event=>{if(drag)event.preventDefault();});body.addEventListener('drop',event=>{event.preventDefault();drop(day);});column.append(body);const endZone=node('div','wb2-end-drop','拖到这里，放在当天最后');endZone.addEventListener('dragover',event=>{if(!drag)return;event.preventDefault();endZone.classList.add('over');});endZone.addEventListener('dragleave',()=>endZone.classList.remove('over'));endZone.addEventListener('drop',event=>{event.preventDefault();event.stopPropagation();endZone.classList.remove('over');drop(day);});column.append(endZone);const foot=node('footer','wb2-day-foot');foot.append(button('＋ 搜索地点',()=>search(i)),button('当天备注',()=>{C().setActiveDay(i);root.RoamJourneyUI.editDay();}));column.append(foot);world.append(column);body.scrollTop=scrolls[i]||0;
   });markRisks();if(fitMode)fit(true);else transform();renderPool();
  }

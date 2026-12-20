@@ -33,7 +33,7 @@
     const spots=ids.map(id=>A.get(id));
     for(const spot of spots){
       if(!spot||!source.stops.includes(spot.id)||plan.settings.mustVisit.includes(spot.id))return;
-      if(source.timings?.[spot.id]||target?.timings?.[spot.id])return;
+      if(source.timings?.[spot.id]||target?.timings?.[spot.id]||source.outing?.completed?.includes(spot.id)||target?.outing)return;
       if(to&&(!target||to===from||target.type==='transfer'||target.area!==spot.area||
         spots[0].cluster!==spot.cluster||target.stops.some(k=>A.get(k)?.cluster!==spot.cluster)))return;
     }

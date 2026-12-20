@@ -68,8 +68,14 @@
       change.addEventListener('click',()=>window.RoamPlaceSearch?.edit(place));remove.addEventListener('click',()=>removePersonalPlace(place.id));actions.append(change,remove);item.append(copy,actions);box.append(item);
     }
   }
+  const progressWarning='请先在「途中调整」中更正已完成进度，再移动这些地点。';
+  function canEditPlaces(personalPlaces){
+    return !plan||!window.RoamOuting||window.RoamOuting.permits(plan,{...plan,settings:{...plan.settings,personalPlaces}});
+  }
   function removePersonalPlace(id){
-    settings.personalPlaces=(settings.personalPlaces||[]).filter(p=>p.id!==id);
+    const places=(settings.personalPlaces||[]).filter(p=>p.id!==id);
+    if(document.body.dataset.plannerView==='result'&&!canEditPlaces(places)){toast(progressWarning);return;}
+    settings.personalPlaces=places;
     if(plan&&document.body.dataset.plannerView==='result'){plan.settings.personalPlaces=settings.personalPlaces;commitEdit();}else{checkStorage(S.setDraft(readForm()));renderPersonalPlaces();}
     toast('已移除自选地点，并重新检查计划。');
   }
@@ -153,7 +159,8 @@
     const changed=window.RoamTraffic.applySuggestion(plan,option);if(!changed)return;
     const existing=new Set(R.recheck(plan).violations),check=R.recheck(changed);
     if(check.violations.some(message=>!existing.has(message))){toast('该调整仍有冲突，请增加天数或手动调整。');return;}
-    plan=changed;commitEdit();toast(option.kind==='defer'?'已移到待安排清单，选择仍保留；正在重新核验。':'已调整日期，必去景点与酒店保持；正在重新核验。');
+    if(!replaceCurrent(changed,'调整交通安排'))return;
+    toast(option.kind==='defer'?'已移到待安排清单，选择仍保留；正在重新核验。':'已调整日期，必去景点与酒店保持；正在重新核验。');
   }
   $('#traffic-recheck').addEventListener('click',()=>{stopTraffic();startTraffic(true);renderDay();});
   $('#traffic-edit').addEventListener('click',()=>{settings=plan.settings;showForm(true);});
@@ -202,16 +209,23 @@
       progress.scrollIntoView({block:'center',behavior:'auto'});
     }finally{clearTimeout(timeout);generationController=null;$('#travel-form').inert=false;$('.planning-aside').inert=false;$('#result-section').inert=false;}
   }
-  function moveStop(from,step){const day=plan.days[plan.activeDay],target=from+step;if(target<0||target>=day.stops.length)return;[day.stops[from],day.stops[target]]=[day.stops[target],day.stops[from]];commitEdit();toast('顺序已调整，正在重新查询交通并核验当天负荷。');}
+  function moveStop(from,step){const next=structuredClone(plan),day=next.days[next.activeDay],target=from+step;if(target<0||target>=day.stops.length)return;[day.stops[from],day.stops[target]]=[day.stops[target],day.stops[from]];if(!replaceCurrent(next,'调整顺序'))return;toast('顺序已调整，正在重新查询交通并核验当天负荷。');}
   function moveToDay(id,index){
-    if(index===plan.activeDay)return;if(plan.planningMode==='manual'){try{plan=window.RoamTripModel.place(plan,id,index);commitEdit();toast('已改期，时间安排已清空，请重新核对。');}catch(e){toast(e.message);}return;}const changed=JSON.parse(JSON.stringify(plan)),from=changed.days[plan.activeDay],to=changed.days[index],spot=A.get(id);
+    if(index===plan.activeDay)return;if(plan.planningMode==='manual'){try{if(!replaceCurrent(window.RoamTripModel.place(plan,id,index),'改期'))return;toast('已改期，时间安排已清空，请重新核对。');}catch(e){toast(e.message);}return;}const changed=JSON.parse(JSON.stringify(plan)),from=changed.days[plan.activeDay],to=changed.days[index],spot=A.get(id);
     if(!to||to.type==='transfer'||to.area!==spot.area){toast('这个日期属于转场或其他地区，请选择同地区的游玩日。');renderDay();return;}
     const emptyTarget=!to.stops.length;from.stops=from.stops.filter(x=>x!==id);to.stops.push(id);
     if(to.type==='buffer'||emptyTarget){const template=T.areas[spot.area].days.find(d=>d.clusters.includes(spot.cluster));Object.assign(to,{...template,area:spot.area,dayNumber:index+1,type:'sightseeing',stops:[id],ids:[...template.ids],mealMinutes:60,restMinutes:T.buffer.rest[changed.settings.pace],transferReserveMinutes:45});}
     const existing=new Set(R.recheck(plan).violations),check=R.recheck(changed),added=check.violations.filter(message=>!existing.has(message));if(added.length){toast(added[0]+' 可换到同片区或空闲的一天。');renderDay();return;}
-    changed.activeDay=index;plan=changed;commitEdit();toast('已调整日期，并重新检查当天安排。');
+    changed.activeDay=index;if(!replaceCurrent(changed,'改期'))return;toast('已调整日期，并重新检查当天安排。');
   }
-  function removeStop(id){const day=plan.days[plan.activeDay];day.stops=day.stops.filter(item=>item!==id);plan.settings.selected=plan.settings.selected.filter(item=>item!==id);plan.settings.mustVisit=plan.settings.mustVisit.filter(item=>item!==id);plan.unassigned=plan.unassigned.filter(item=>item!==id);commitEdit();toast('景点已移除，行程时长与片区约束已重新核算。');}
+  function removeStop(id){
+    const next=structuredClone(plan),day=next.days[next.activeDay];
+    day.stops=day.stops.filter(item=>item!==id);
+    next.settings.selected=next.settings.selected.filter(item=>item!==id);
+    next.settings.mustVisit=next.settings.mustVisit.filter(item=>item!==id);
+    next.unassigned=next.unassigned.filter(item=>item!==id);
+    if(replaceCurrent(next,'移除景点'))toast('景点已移除，行程时长与片区约束已重新核算。');
+  }
   function preserveDraft(){settings=readForm();area=settings.area;checkStorage(S.setDraft(settings));persistTrip();counts();renderPersonalPlaces();if(document.body.dataset.plannerView==='edit')route('edit');}
 
   window.RoamPlannerPersonal=Object.freeze({
@@ -223,7 +237,9 @@
       const existing=(settings.personalPlaces||[]).filter(p=>p.id!==replaceId);
       if(existing.some(p=>p.id===place.id))return{ok:false,message:'这个地点已加入相同日期与时段。'};
       if(place.kind==='hotel'&&existing.some(p=>p.kind==='hotel'&&p.fromDay<=place.toDay&&p.toDay>=place.fromDay))return{ok:false,message:'所选日期已有酒店，请调整日期，或先移除原酒店。'};
-      settings.personalPlaces=P.normalize([...existing,place]);
+      const places=P.normalize([...existing,place]);
+      if(document.body.dataset.plannerView==='result'&&!canEditPlaces(places))return{ok:false,message:progressWarning};
+      settings.personalPlaces=places;
       if(document.body.dataset.plannerView==='result'){plan.settings.personalPlaces=settings.personalPlaces;commitEdit();}
       else{checkStorage(S.setDraft(settings));renderPersonalPlaces();}
       toast('已'+(replaceId?'更新':'加入')+' '+place.name+'，并保留到当前浏览器。');return{ok:true};
@@ -242,6 +258,7 @@
   function storePlan(){checkStorage(S.setPlan(plan));return persistTrip();}
   function replaceCurrent(next,label){
     const candidate=R.validatePlan(next);if(!candidate){toast('行程格式无效，未采用。');return false;}
+    if(window.RoamOuting&&!window.RoamOuting.permits(plan,candidate)){toast(progressWarning);return false;}
     plan=candidate;plan.savedAt=null;if(plan.ai)plan.ai.edited=true;settings=plan.settings;
     stopTraffic();assessAfterEdit();persistTrip(true,label);checkStorage(S.setDraft(settings));storePlan();renderResult();return true;
   }

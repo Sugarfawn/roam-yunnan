@@ -25,16 +25,21 @@
       distanceMeters:Number.isFinite(l.result?.distanceMeters)?l.result.distanceMeters:null,queriedAt:l.result?.queriedAt||null
     }))};
   }
-  function assess(plan,day,now=Date.now()){
-    const s=plan.settings,list=entries(day,s),base=root.RoamRules.assess(day,s);
-    if(day.type==='transfer')return{status:'transfer',label:'转场待核实',notes:['城际移动、班次与接驳需单独确认，不据此给出完成判断。'],suggestions:[]};
-    if(!list.length)return{status:'empty',label:'留白休息',notes:[],suggestions:[]};
+  function verifiedLegs(day,s,list=entries(day,s),now=Date.now()){
     const hasEvidence=fresh(day,s,now),stored=day.traffic,expected=list.slice(0,-1).map((e,i)=>legKey(day,e,list[i+1]));
     // Never accept an unrelated, duplicated, negative or unproven road result from storage.
     const records=hasEvidence&&Array.isArray(stored.legs)?stored.legs:[];
     const valid=expected.map(key=>records.filter(l=>l.key===key)).filter(rows=>rows.length===1).map(rows=>rows[0]).filter(l=>Number.isFinite(Date.parse(l.queriedAt))&&now>=Date.parse(l.queriedAt)&&now-Date.parse(l.queriedAt)<TTL).filter(l=>
       (l.status==='same'&&l.source==='same-poi'&&l.durationSeconds===0&&l.distanceMeters===0)||
       (l.status==='ok'&&({drive:'AMap.Driving',walk:'AMap.Walking',public:'AMap.Transfer'})[l.mode]===l.source&&Number.isFinite(l.durationSeconds)&&l.durationSeconds>=0&&Number.isFinite(l.distanceMeters)&&l.distanceMeters>=0));
+    return valid;
+  }
+  function assess(plan,day,now=Date.now()){
+    const s=plan.settings,list=entries(day,s),base=root.RoamRules.assess(day,s);
+    if(day.type==='transfer')return{status:'transfer',label:'转场待核实',notes:['城际移动、班次与接驳需单独确认，不据此给出完成判断。'],suggestions:[]};
+    if(!list.length)return{status:'empty',label:'留白休息',notes:[],suggestions:[]};
+    const hasEvidence=fresh(day,s,now),stored=day.traffic,expected=list.slice(0,-1);
+    const valid=verifiedLegs(day,s,list,now);
     const roadMinutes=Math.ceil(valid.reduce((sum,l)=>sum+l.durationSeconds,0)/60),missingLegs=expected.length-valid.length;
     const places=root.RoamPersonalPlaces.forDay(s,day.dayNumber),restaurants=places.filter(p=>p.kind==='restaurant');
     const lunch=restaurants.filter(p=>p.slot==='lunch').length,dinner=restaurants.filter(p=>p.slot==='dinner').length;
@@ -66,7 +71,7 @@
   function suggestions(plan,day){
     if(!['over','tight'].includes(assess(plan,day).status))return[];
     const s=plan.settings,options=[];
-    for(const id of [...day.stops].reverse().filter(id=>!s.mustVisit.includes(id))){
+    for(const id of [...day.stops].reverse().filter(id=>!s.mustVisit.includes(id)&&!day.outing?.completed?.includes(id))){
       const spot=root.RoamAttractions.get(id);
       for(const target of plan.days){
         if(target.dayNumber===day.dayNumber||target.type==='transfer'||target.area!==spot.area)continue;
@@ -93,5 +98,5 @@
     if(option.kind==='defer')next.unassigned=[...new Set([...next.unassigned,option.id])];
     return next;
   }
-  root.RoamTraffic=Object.freeze({TTL,legKey,entries,fingerprint,fresh,evidence,assess,clear,suggestions,applySuggestion});
+  root.RoamTraffic=Object.freeze({TTL,legKey,entries,fingerprint,fresh,evidence,verifiedLegs,assess,clear,suggestions,applySuggestion});
 })(typeof window!=='undefined'?window:globalThis);
