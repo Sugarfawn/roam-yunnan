@@ -87,8 +87,12 @@
   if(!view.assistant)collapse('assistant');else updateLayout();
   if(browsing)keyword.focus();
  }
+ let catalogueKey='';
  function refreshCatalogue(){
   const last=targetDay.value;
+  const key=JSON.stringify([tripId,plan.settings.startDate,plan.settings.areas,plan.days.map(d=>[d.type,d.area,[...d.stops].sort()])]);
+  if(key===catalogueKey&&last)return;
+  catalogueKey=key;
   targetDay.replaceChildren();
   for(const day of plan.days){
    const n=day.dayNumber,date=M.dayDate(plan.settings.startDate,n-1);
@@ -157,11 +161,14 @@
   updateLayout();if(view.map)C().ensureTraffic();
   try{localStorage.setItem('roam.workbench.view',JSON.stringify(view));}catch{}
  }
+ let layoutFrame=0;
  function updateLayout(){shell.classList.toggle('no-assistant',!view.assistant);shell.classList.toggle('no-map',!view.map);assistant.classList.toggle('is-browsing',browsing);assistant.setAttribute('aria-label',browsing?'景点库':'漫游助手对话');
   assistantToggle.setAttribute('aria-pressed',String(view.assistant&&!browsing));
   browseToggle.setAttribute('aria-pressed',String(view.assistant&&browsing));
   if(view.assistant&&browsing)refreshCatalogue();
-  mapToggle.setAttribute('aria-pressed',String(view.map));requestAnimationFrame(()=>{if(fitMode)fit(true);else transform();root.RoamWorkbenchMap?.resize();if(view.map){if(mode==='single')revealDay(active);drawMap();}});}
+  mapToggle.setAttribute('aria-pressed',String(view.map));
+  if(layoutFrame)return;
+  layoutFrame=requestAnimationFrame(()=>{layoutFrame=0;if(fitMode)fit(true);else transform();if(view.map){root.RoamWorkbenchMap?.resize();if(mode==='single')revealDay(active);scheduleMap();}});}
  function transform(){
   const width=viewport.clientWidth;
   if(!width||!plan)return;
@@ -176,10 +183,13 @@
     const label=(first<last?first+'–'+last:first)+' / '+plan.days.length+' 天';
     if(position.textContent!==label)position.textContent=label;
     if(Math.abs(track.scrollLeft+pan.x-18)>1)track.scrollLeft=18-pan.x;
-    prev.disabled=pan.x>=17;nextDay.disabled=pan.x<=19-overflow;
+    if(prev.disabled!==(pan.x>=17))prev.disabled=pan.x>=17;
+    if(nextDay.disabled!==(pan.x<=19-overflow))nextDay.disabled=pan.x<=19-overflow;
    }
   }
-  const minY=Math.min(18,viewport.clientHeight-world.offsetHeight*scale-24);pan.y=Math.max(minY,Math.min(18,pan.y));world.style.transform=`translate(${pan.x}px,${pan.y}px) scale(${scale})`;zoomLabel.textContent=Math.round(scale*100)+'%';}
+  const minY=Math.min(18,viewport.clientHeight-world.offsetHeight*scale-24);pan.y=Math.max(minY,Math.min(18,pan.y));world.style.transform=`translate(${pan.x}px,${pan.y}px) scale(${scale})`;const zoomText=Math.round(scale*100)+'%';
+  if(zoomLabel.textContent!==zoomText)zoomLabel.textContent=zoomText;
+ }
  function fit(keepPosition=false){if(!plan||!viewport.clientWidth)return;fitMode=true;const width=plan.days.length*290+(plan.days.length-1)*22;scale=Math.min(1,(viewport.clientWidth-36)/width);scale=Math.max(desktop() ? .95 : .35,scale);if(keepPosition!==true)pan={x:Math.max(18,(viewport.clientWidth-width*scale)/2),y:18};transform();}
  function zoom(next,anchor){fitMode=false;const old=scale;scale=Math.max(.35,Math.min(1.65,next));const point=anchor||{x:viewport.clientWidth/2,y:viewport.clientHeight/2};pan={x:point.x-(point.x-pan.x)*scale/old,y:point.y-(point.y-pan.y)*scale/old};transform();}
  viewport.addEventListener('wheel',event=>{event.preventDefault();if(drag)return;if(event.ctrlKey||event.metaKey){const r=viewport.getBoundingClientRect();zoom(scale*Math.exp(-event.deltaY*.0015),{x:event.clientX-r.left,y:event.clientY-r.top});return;}const unit=event.deltaMode===1?18:event.deltaMode===2?viewport.clientHeight:1;const list=event.target.closest('.wb2-day-body');
@@ -192,8 +202,20 @@
  function stopDragPan(){cancelAnimationFrame(dragFrame);dragFrame=0;dragPointer=null;viewport.classList.remove('drag-edge-active');}
  function dragPan(){if(!drag||!dragPointer){stopDragPan();return;}const r=viewport.getBoundingClientRect(),edge=75;
   const speed=(p,start,end)=>p<start+edge?Math.min(16,(start+edge-p)*.22):p>end-edge?-Math.min(16,(p-end+edge)*.22):0;
-  const dx=speed(dragPointer.x,r.left,r.right),dy=speed(dragPointer.y,r.top,r.bottom);pan.x+=dx;pan.y+=dy;transform();viewport.classList.toggle('drag-edge-active',Boolean(dx||dy));dragFrame=requestAnimationFrame(dragPan);}
+  const dx=speed(dragPointer.x,r.left,r.right),dy=speed(dragPointer.y,r.top,r.bottom);
+  if(!dx&&!dy){stopDragPan();return;}
+  const {x,y}=pan;
+  pan.x+=dx;pan.y+=dy;transform();
+  if(x===pan.x&&y===pan.y){stopDragPan();return;}
+  viewport.classList.add('drag-edge-active');
+  dragFrame=requestAnimationFrame(dragPan);
+ }
  viewport.addEventListener('dragover',event=>{if(!drag)return;event.preventDefault();dragPointer={x:event.clientX,y:event.clientY};if(!dragFrame)dragFrame=requestAnimationFrame(dragPan);},true);
+ viewport.addEventListener('dragleave',event=>{
+  if(!dragFrame)return;
+  const r=viewport.getBoundingClientRect();
+  if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)stopDragPan();
+ });
  document.addEventListener('dragend',()=>{stopDragPan();drag=null;},true);document.addEventListener('drop',stopDragPan,true);
  function entries(day){return F.entries(day,plan.settings);}
  const budget=node('dialog','wb2-budget');
@@ -289,22 +311,43 @@
   if(entry.type==='attraction'&&!plan.settings.poiBindings?.[entry.id])actions.append(button('确认位置',()=>root.RoamPlaceSearch.bind(entry.spot,poi=>{const next=clone(plan);next.settings.poiBindings=root.RoamPersonalPlaces.normalizeBindings({...next.settings.poiBindings,[entry.id]:poi});delete next.days[day.dayNumber-1].traffic;C().update(next,'确认地图位置：'+entry.name);}), 'wb2-bind'));
   n.append(actions);n.addEventListener('click',event=>{if(!event.target.closest('button,select'))daySelection(day.dayNumber-1,entry.key);});
   n.addEventListener('dragstart',event=>{if(done||entry.role){event.preventDefault();return;}drag={entry,day:day.dayNumber};event.dataTransfer.setData('text/plain',entry.key);event.dataTransfer.effectAllowed='move';n.classList.add('dragging');});n.addEventListener('dragend',()=>{drag=null;world.querySelectorAll('.drop-before,.drop-after').forEach(x=>x.classList.remove('drop-before','drop-after'));n.classList.remove('dragging');if(redrawAfterDrag){redrawAfterDrag=false;renderBoard();}});
-  n.addEventListener('dragover',event=>{if(!drag)return;event.preventDefault();event.stopPropagation();const after=event.clientY>n.getBoundingClientRect().top+n.getBoundingClientRect().height/2;n.classList.toggle('drop-before',!after);n.classList.toggle('drop-after',after);});n.addEventListener('dragleave',()=>n.classList.remove('drop-before','drop-after'));n.addEventListener('drop',event=>{event.preventDefault();event.stopPropagation();const after=event.clientY>n.getBoundingClientRect().top+n.getBoundingClientRect().height/2;n.classList.remove('drop-before','drop-after');drop(day,entry.key,after);});return n;
+  n.addEventListener('dragover',event=>{if(!drag)return;event.preventDefault();event.stopPropagation();const rect=n.getBoundingClientRect(),after=event.clientY>rect.top+rect.height/2;n.classList.toggle('drop-before',!after);n.classList.toggle('drop-after',after);});n.addEventListener('dragleave',()=>n.classList.remove('drop-before','drop-after'));n.addEventListener('drop',event=>{event.preventDefault();event.stopPropagation();const rect=n.getBoundingClientRect(),after=event.clientY>rect.top+rect.height/2;n.classList.remove('drop-before','drop-after');drop(day,entry.key,after);});return n;
  }
  function drop(day,targetKey,after=false){if(!drag)return;const current=C().context().plan;const latest=current.days.find(d=>d.dayNumber===day.dayNumber);const e=drag.entry;if(!latest||targetKey===e.key){drag=null;return;}const list=F.entries(latest,current.settings).filter(x=>x.key!==e.key);let at=targetKey?list.findIndex(x=>x.key===targetKey):-1;if(at>=0&&after)at++;const beforeKey=at>=0?list[at]?.key:undefined;const before=list.slice(0,at<0?list.length:at);const position=before.filter(x=>x.type==='attraction').length;drag=null;const actions=e.type==='personal'?[{type:'move_personal',placeId:e.place.id,toDay:latest.dayNumber,beforeKey}]:[{type:'move_stop',stopId:e.id,toDay:latest.dayNumber,position,beforeKey}];commit(actions,'拖动调整地点与顺序');if(redrawAfterDrag){redrawAfterDrag=false;renderBoard();}}
  function markRisks(){
   reviewButton.classList.toggle('has-risk',Boolean(world.querySelector('.wb2-summary[data-status="over"],.wb2-summary[data-status="tight"]')));
  }
- function renderBoard(){if(drag){redrawAfterDrag=true;return;}const scrolls=[...world.querySelectorAll('.wb2-day-body')].map(x=>x.scrollTop);world.replaceChildren();world.style.width=(plan.days.length*290+(plan.days.length-1)*22)+'px';
-  plan.days.forEach((day,i)=>{const column=node('section','wb2-day');column.style.setProperty('--day',colors[i%4]);const head=node('header','wb2-day-head'),date=M.dayDate(plan.settings.startDate,i);const row=node('div','wb2-day-date');row.append(button(date?date.slice(5).replace('-','.'):'Day '+(i+1),()=>daySelection(i),'wb2-date-badge'),node('span','',date?new Date(date+'T12:00:00').toLocaleDateString('zh-CN',{weekday:'long'}):'第 '+(i+1)+' 天'),button(plan.lockedDays?.includes(i+1)?'已锁定':'锁定',()=>commit([{type:'lock_day',day:i+1,locked:!plan.lockedDays?.includes(i+1)}],'修改日期锁定'),'wb2-lock'));
+ // Route results refresh their labels in place. Rebuild only columns whose content changed.
+ const weekday=new Intl.DateTimeFormat('zh-CN',{weekday:'long'});
+ function columnKey(day){
+  const {traffic,assessment,...content}=day;
+  return JSON.stringify([tripId,plan.planningMode,plan.settings.startDate,content,
+   root.RoamPersonalPlaces.forDay(plan.settings,day.dayNumber),day.stops.map(id=>!!plan.settings.poiBindings?.[id]),
+   plan.lockedDays?.includes(day.dayNumber),plan.ai?.dayNotes?.find(n=>n.dayNumber===day.dayNumber)]);
+ }
+ function renderBoard(){
+  if(drag){redrawAfterDrag=true;return;}
+  const keys=plan.days.map(columnKey),previous=[...world.children];
+  const scrolls=previous.map((col,i)=>col._trip===tripId&&col._key!==keys[i]?col.querySelector('.wb2-day-body').scrollTop:0);
+  while(world.children.length>keys.length)world.lastElementChild.remove();
+  world.style.width=(plan.days.length*290+(plan.days.length-1)*22)+'px';
+  plan.days.forEach((day,i)=>{
+   const old=previous[i];
+   if(old&&old._key===keys[i]){refreshLegs(i+1);return;}
+   const column=node('section','wb2-day');column._trip=tripId;column._key=keys[i];column.style.setProperty('--day',colors[i%4]);const head=node('header','wb2-day-head'),date=M.dayDate(plan.settings.startDate,i);const row=node('div','wb2-day-date');row.append(button(date?date.slice(5).replace('-','.'):'Day '+(i+1),()=>daySelection(i),'wb2-date-badge'),node('span','',date?weekday.format(new Date(date+'T12:00:00')):'第 '+(i+1)+' 天'),button(plan.lockedDays?.includes(i+1)?'已锁定':'锁定',()=>commit([{type:'lock_day',day:i+1,locked:!plan.lockedDays?.includes(i+1)}],'修改日期锁定'),'wb2-lock'));
    head.append(row,node('h3','',plan.planningMode==='manual'&&entries(day).length?entries(day).slice(0,2).map(e=>e.name).join(' · '):day.theme||day.zone||'自由安排'));const ai=plan.ai?.dayNotes?.find(n=>n.dayNumber===i+1);const explanation=node('details','wb2-day-reason');explanation.append(node('summary','','安排理由与提醒'),node('p','',ai?.reason||day.why||'按自己的节奏安排。'));if(ai?.tips?.length)ai.tips.forEach(t=>explanation.append(node('p','',t)));if(ai?.alternative)explanation.append(node('p','','备选：'+ai.alternative));head.append(daySummary(day));
    if(day.outing){
     const progress=button('',()=>openOuting(i),'wb2-progress');
     head.append(progress);
    }
    head.append(explanation);if(day.startTime)head.append(node('span','wb2-start','计划 '+day.startTime+' 出发'));if(day.routeReview)head.append(node('p','wb2-day-note',day.routeReview));if(day.note)head.append(node('p','wb2-day-note',day.note));column.append(head);refreshSummary(column,day);
-   const body=node('div','wb2-day-body');const list=entries(day);list.forEach((e,j)=>{body.append(card(day,e,j));if(j<list.length-1){const leg=button(textLeg(day,e,list[j+1]),()=>{daySelection(i,e.key);root.RoamWorkbenchMap?.focusLeg?.(day.dayNumber,e.key,list[j+1].key);},'wb2-leg');body.append(leg);}});if(!list.length)body.append(node('div','wb2-empty-day',day.type==='transfer'?'城际转场，车次与接驳需单独确认':'拖入地点，或搜索想去的地方'));body.addEventListener('dragover',event=>{if(drag)event.preventDefault();});body.addEventListener('drop',event=>{event.preventDefault();drop(day);});column.append(body);const endZone=node('div','wb2-end-drop','拖到这里，放在当天最后');endZone.addEventListener('dragover',event=>{if(!drag)return;event.preventDefault();endZone.classList.add('over');});endZone.addEventListener('dragleave',()=>endZone.classList.remove('over'));endZone.addEventListener('drop',event=>{event.preventDefault();event.stopPropagation();endZone.classList.remove('over');drop(day);});column.append(endZone);const foot=node('footer','wb2-day-foot');foot.append(button('＋ 搜索地点',()=>search(i)),button('当天备注',()=>{C().setActiveDay(i);root.RoamJourneyUI.editDay();}));column.append(foot);world.append(column);body.scrollTop=scrolls[i]||0;
-  });markRisks();if(fitMode)fit(true);else transform();renderPool();
+   const body=node('div','wb2-day-body');const list=entries(day);list.forEach((e,j)=>{body.append(card(day,e,j));if(j<list.length-1){const leg=button(textLeg(day,e,list[j+1]),()=>{daySelection(i,e.key);root.RoamWorkbenchMap?.focusLeg?.(day.dayNumber,e.key,list[j+1].key);},'wb2-leg');body.append(leg);}});if(!list.length)body.append(node('div','wb2-empty-day',day.type==='transfer'?'城际转场，车次与接驳需单独确认':'拖入地点，或搜索想去的地方'));body.addEventListener('dragover',event=>{if(drag)event.preventDefault();});body.addEventListener('drop',event=>{event.preventDefault();drop(day);});column.append(body);const endZone=node('div','wb2-end-drop','拖到这里，放在当天最后');endZone.addEventListener('dragover',event=>{if(!drag)return;event.preventDefault();endZone.classList.add('over');});endZone.addEventListener('dragleave',()=>endZone.classList.remove('over'));endZone.addEventListener('drop',event=>{event.preventDefault();event.stopPropagation();endZone.classList.remove('over');drop(day);});column.append(endZone);const foot=node('footer','wb2-day-foot');foot.append(button('＋ 搜索地点',()=>search(i)),button('当天备注',()=>{C().setActiveDay(i);root.RoamJourneyUI.editDay();}));column.append(foot);
+   if(old?._trip===tripId&&old.querySelector('.wb2-day-reason').open)explanation.open=true;
+   if(old)old.replaceWith(column);else world.append(column);
+  });
+  markRisks();renderPool();
+  scrolls.forEach((top,i)=>{if(top&&world.children[i])world.children[i].querySelector('.wb2-day-body').scrollTop=top;});
+  updateLayout();
  }
  function renderPool(){const current=C().context().plan;if(!current)return;plan=current;pool.replaceChildren();const assigned=new Set(plan.days.flatMap(d=>d.stops)),ids=[...new Set([...plan.settings.selected,...plan.unassigned])].filter(id=>!assigned.has(id));pendingButton.textContent=ids.length?'待安排 · '+ids.length:'待安排';
  pendingButton.title=ids.map(id=>A.get(id)?.name).filter(Boolean).join('、')||'查看待安排地点';
@@ -317,28 +360,36 @@
  function drawMap(){if(!plan||!view.map)return;const days=plan.days.map((d,i)=>{const r=route(d);const points=r?.points||entries(d).map(e=>({key:e.key,index:e.indexInDay,name:e.name,poi:e.type==='personal'?e.place:plan.settings.poiBindings?.[e.id]})).filter(x=>x.poi?.coordinates);return{dayNumber:i+1,color:colors[i%4],points,legs:r?.legs||[]};});mapTabs.replaceChildren();mapTabs.append(button('总览',()=>{mode='all';selected='';drawMap();},mode==='all'?'active':''));plan.days.forEach((d,i)=>mapTabs.append(button('Day '+(i+1),()=>{daySelection(i);},mode==='single'&&i===active?'active':'')));legend.replaceChildren();days.forEach(d=>{const b=button('● Day '+d.dayNumber,()=>{active=d.dayNumber-1;mode='single';selected='';drawMap();});b.style.color=d.color;legend.append(b);});mapNote.textContent='道路距离与耗时来自高德查询；缺失路段保留待核实。';root.RoamWorkbenchMap.render(map,{days,mode,activeDay:active+1,activeKey:selected,onMarker(day,key){active=day-1;selected=key;revealDay(active);const card=world.children[active]?.querySelector('[data-key="'+CSS.escape(key)+'"]');if(card){const list=card.parentElement;list.scrollTop=card.offsetTop-list.offsetTop;pan.y=Math.min(18,viewport.clientHeight-((card.getBoundingClientRect().bottom-viewport.getBoundingClientRect().top)-pan.y)-12);transform();}for(const c of world.querySelectorAll('.wb2-card'))c.classList.toggle('selected',c===card);}});}
 
  function invalidateProposals(reason){pending=null;for(const item of chatList.querySelectorAll('.wb2-proposal:not(.inactive)')){item.classList.add('inactive');for(const b of item.querySelectorAll('button'))b.disabled=true;const status=item.querySelector('.wb2-proposal-status');if(status)status.textContent=reason;}}
- function renderSuggestions(values){quick.replaceChildren();chatList.querySelectorAll('.wb2-next-questions').forEach(el=>el.remove());const asked=new Set(chat.filter(m=>m.role==='user').map(m=>m.content.replace(/[\s，。？！?!]/g,'')));const suggestions=values||(!chat.some(m=>m.role==='user')?(plan.days.some(d=>entries(d).length)?['解释一下这'+plan.days.length+'天为什么这样安排','我带父母，想少走路']:['第一次来，推荐哪些景点？','我想轻松一点，怎么安排？']):[]);const shown=suggestions.filter(q=>typeof q==='string'&&q.length<100&&!asked.has(q.replace(/[\s，。？！?!]/g,''))).slice(0,3);if(!shown.length)return;const group=node('div','wb2-next-questions');for(const q of shown)group.append(button(q,()=>{group.remove();input.value=q;chatForm.requestSubmit();}));chatList.append(group);chatList.scrollTop=chatList.scrollHeight;}
+ function renderSuggestions(values){quick.replaceChildren();chatList.querySelectorAll('.wb2-next-questions').forEach(el=>el.remove());const asked=new Set(chat.filter(m=>m.role==='user').map(m=>m.content.replace(/[\s，。？！?!]/g,'')));const suggestions=values||(!chat.some(m=>m.role==='user')?(plan.days.some(d=>entries(d).length)?['解释一下这'+plan.days.length+'天为什么这样安排','我带父母，想少走路']:['第一次来，推荐哪些景点？','我想轻松一点，怎么安排？']):[]);const shown=suggestions.filter(q=>typeof q==='string'&&q.length<100&&!asked.has(q.replace(/[\s，。？！?!]/g,''))).slice(0,3);if(!shown.length)return;const group=node('div','wb2-next-questions');for(const q of shown)group.append(button(q,()=>{group.remove();input.value=q;chatForm.requestSubmit();}));chatList.append(group);scrollChat();}
 
  function saveChat(){try{localStorage.setItem('roam.chat.'+tripId,JSON.stringify(chat.slice(-80)));}catch{C().notify('聊天记录无法保存，当前对话仍可继续。');}}
- function message(role,text){if(role==='user'){quick.replaceChildren();invalidateProposals('你已继续讨论，这份建议已撤下。');}chat.push({role,content:text});saveChat();const bubble=node('div','wb2-message '+role);formatMessage(bubble,text);chatList.append(bubble);chatList.scrollTop=chatList.scrollHeight;return bubble;}
+ let chatFrame=0;
+ function scrollChat(){
+  if(!chatFrame)chatFrame=requestAnimationFrame(()=>{chatFrame=0;chatList.scrollTop=chatList.scrollHeight;});
+ }
+ function message(role,text){if(role==='user'){quick.replaceChildren();invalidateProposals('你已继续讨论，这份建议已撤下。');}chat.push({role,content:text});saveChat();const bubble=node('div','wb2-message '+role);formatMessage(bubble,text);chatList.append(bubble);scrollChat();return bubble;}
  function formatMessage(bubble,text){for(const line of text.split('\n')){const p=node('p','wb2-chat-line');let value=line.replace(/^#{1,4}\s+/,'').replace(/^[-*]\s+/,'• ');for(const part of value.split(/(\*\*[^*]+\*\*)/g)){if(part.startsWith('**')&&part.endsWith('**'))p.append(node('strong','',part.slice(2,-2)));else p.append(document.createTextNode(part));}if(!value)continue;bubble.append(p);}}
- function loadChat(){chatAbort?.abort();chatBusy=false;pending=null;try{chat=JSON.parse(localStorage.getItem('roam.chat.'+tripId)||'[]');if(!Array.isArray(chat))chat=[];}catch{chat=[];}chatList.replaceChildren();if(!chat.length){const intro=plan.ai?.summary||'告诉我同行的人、喜欢的体验或想调整的地方。我们可以先讨论，确认后再修改路线。';message('assistant',intro);}else for(const m of chat){const bubble=node('div','wb2-message '+m.role);formatMessage(bubble,String(m.content||''));chatList.append(bubble);}chatList.scrollTop=chatList.scrollHeight;}
+ function loadChat(){chatAbort?.abort();chatBusy=false;pending=null;try{chat=JSON.parse(localStorage.getItem('roam.chat.'+tripId)||'[]');if(!Array.isArray(chat))chat=[];}catch{chat=[];}chatList.replaceChildren();if(!chat.length){const intro=plan.ai?.summary||'告诉我同行的人、喜欢的体验或想调整的地方。我们可以先讨论，确认后再修改路线。';message('assistant',intro);}else for(const m of chat){const bubble=node('div','wb2-message '+m.role);formatMessage(bubble,String(m.content||''));chatList.append(bubble);}scrollChat();}
  function actionLabel(a){const name=A.get(a.stopId)?.name||a.stopId;return a.type==='defer_stop'?'移回待安排：'+name:a.type==='add_stop'?'Day '+a.toDay+' 加入：'+name:a.type==='move_stop'?'移动 '+name+' → Day '+a.toDay:a.type==='reorder_stop'?'调整顺序：'+name:a.type==='profile'?'保存偏好：'+Object.values(a.values).join('、'):a.type==='lock_day'?(a.locked===false?'解锁':'锁定')+' Day '+a.day:a.type==='swap_days'?'交换 Day '+a.dayA+' 与 Day '+a.dayB:'调整 Day '+a.day+'：'+(a.note||a.startTime||'安排');}
- function proposalCard(proposal){invalidateProposals('已被新的建议替代。');pending=proposal;const wrap=node('section','wb2-proposal');wrap.append(node('small','wb2-proposal-status','待确认 · 尚未修改行程'),node('strong','',proposal.summary));const list=node('ul');proposal.actions.forEach(a=>list.append(node('li','',actionLabel(a))));wrap.append(list);const actions=node('div');actions.append(button('预览变化',()=>{world.querySelectorAll('.proposal-mark').forEach(x=>x.classList.remove('proposal-mark'));proposal.actions.forEach(a=>{if(a.stopId)world.querySelector('[data-key="'+CSS.escape(a.stopId)+'"]')?.classList.add('proposal-mark');});}),button('应用修改',()=>{if(pending!==proposal)return;if(E.signature(plan)!==proposal.base){pending=null;wrap.remove();message('assistant','你刚才已编辑路线，这份建议已过期。请让我结合最新路线重新分析。');return;}try{const next=E.apply(plan,proposal.actions,{assistant:true});pending=null;if(C().update(next,'AI：'+proposal.summary)){wrap.remove();message('assistant','已应用这份修改，修改前版本可以从“撤销”或“历史”恢复。');}}catch(e){message('assistant',e.message);}},'primary'),button('继续讨论',()=>{pending=null;wrap.remove();input.focus();}));wrap.append(actions);chatList.append(wrap);chatList.scrollTop=chatList.scrollHeight;}
- async function ask(){const text=input.value.trim();if(!text||chatBusy||!plan)return;input.value='';chatBusy=true;send.disabled=true;stop.hidden=false;const history=chat.slice(-16),base=E.signature(plan),requestTrip=tripId;message('user',text);const loading=node('div','wb2-message assistant loading','正在结合当前路线思考…');chatList.append(loading);chatList.scrollTop=chatList.scrollHeight;chatAbort=new AbortController();const timer=setTimeout(()=>chatAbort.abort(),100000);try{const response=await fetch('/api/ai/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({plan,message:text,history}),signal:chatAbort.signal});let body;try{body=JSON.parse(await response.text());}catch{throw Error('本地聊天服务返回不完整，请稍后重试，当前路线未改变。');}if(!response.ok)throw Error(body.error||'回复失败，请重试。');if(tripId!==requestTrip)return;loading.remove();message('assistant',body.reply);if(body.proposal){if(E.signature(plan)===base)proposalCard(body.proposal);else message('assistant','路线已发生变化，本次建议不再自动应用。请继续讨论最新安排。');}if(body.searches?.length){const row=node('div','wb2-searches');body.searches.forEach(q=>row.append(button('搜索 '+q,()=>search(active,q))));chatList.append(row);}renderSuggestions(body.suggestions||[]);}catch(e){if(tripId===requestTrip){loading.remove();const reason=e.name==='AbortError'?'回复已停止或超时，当前路线没有改变。':/Failed to fetch|fetch failed|NetworkError/i.test(e.message)?'无法连接本地聊天服务，请确认4177页面仍能打开，当前路线未改变。':e.message;message('assistant',reason);const retry=button('重试这条消息',()=>{retry.remove();input.value=text;chatForm.requestSubmit();},'wb2-chat-retry');chatList.append(retry);}}finally{clearTimeout(timer);chatBusy=false;send.disabled=false;stop.hidden=true;}}
+ function proposalCard(proposal){invalidateProposals('已被新的建议替代。');pending=proposal;const wrap=node('section','wb2-proposal');wrap.append(node('small','wb2-proposal-status','待确认 · 尚未修改行程'),node('strong','',proposal.summary));const list=node('ul');proposal.actions.forEach(a=>list.append(node('li','',actionLabel(a))));wrap.append(list);const actions=node('div');actions.append(button('预览变化',()=>{world.querySelectorAll('.proposal-mark').forEach(x=>x.classList.remove('proposal-mark'));proposal.actions.forEach(a=>{if(a.stopId)world.querySelector('[data-key="'+CSS.escape(a.stopId)+'"]')?.classList.add('proposal-mark');});}),button('应用修改',()=>{if(pending!==proposal)return;if(E.signature(plan)!==proposal.base){pending=null;wrap.remove();message('assistant','你刚才已编辑路线，这份建议已过期。请让我结合最新路线重新分析。');return;}try{const next=E.apply(plan,proposal.actions,{assistant:true});pending=null;if(C().update(next,'AI：'+proposal.summary)){wrap.remove();message('assistant','已应用这份修改，修改前版本可以从“撤销”或“历史”恢复。');}}catch(e){message('assistant',e.message);}},'primary'),button('继续讨论',()=>{pending=null;wrap.remove();input.focus();}));wrap.append(actions);chatList.append(wrap);scrollChat();}
+ async function ask(){const text=input.value.trim();if(!text||chatBusy||!plan)return;input.value='';chatBusy=true;send.disabled=true;stop.hidden=false;const history=chat.slice(-16),base=E.signature(plan),requestTrip=tripId;message('user',text);const loading=node('div','wb2-message assistant loading','正在结合当前路线思考…');chatList.append(loading);scrollChat();chatAbort=new AbortController();const timer=setTimeout(()=>chatAbort.abort(),100000);try{const response=await fetch('/api/ai/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({plan,message:text,history}),signal:chatAbort.signal});let body;try{body=JSON.parse(await response.text());}catch{throw Error('本地聊天服务返回不完整，请稍后重试，当前路线未改变。');}if(!response.ok)throw Error(body.error||'回复失败，请重试。');if(tripId!==requestTrip)return;loading.remove();message('assistant',body.reply);if(body.proposal){if(E.signature(plan)===base)proposalCard(body.proposal);else message('assistant','路线已发生变化，本次建议不再自动应用。请继续讨论最新安排。');}if(body.searches?.length){const row=node('div','wb2-searches');body.searches.forEach(q=>row.append(button('搜索 '+q,()=>search(active,q))));chatList.append(row);}renderSuggestions(body.suggestions||[]);}catch(e){if(tripId===requestTrip){loading.remove();const reason=e.name==='AbortError'?'回复已停止或超时，当前路线没有改变。':/Failed to fetch|fetch failed|NetworkError/i.test(e.message)?'无法连接本地聊天服务，请确认4177页面仍能打开，当前路线未改变。':e.message;message('assistant',reason);const retry=button('重试这条消息',()=>{retry.remove();input.value=text;chatForm.requestSubmit();},'wb2-chat-retry');chatList.append(retry);}}finally{clearTimeout(timer);chatBusy=false;send.disabled=false;stop.hidden=true;}}
  chatForm.addEventListener('submit',event=>{event.preventDefault();ask();});input.addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing){event.preventDefault();chatForm.requestSubmit();}});
  function renderProfile(){profile.replaceChildren(node('summary','','这趟旅行的偏好与提醒'));const pairs=Object.entries(plan.profile||{});if(!pairs.length)profile.append(node('p','','还没有补充偏好，可在聊天中告诉我。'));else pairs.forEach(([k,v])=>profile.append(node('p','',({companions:'同行',mobility:'步行',startTime:'出发',transport:'交通',interests:'兴趣',avoid:'避免',notes:'备注'})[k]+'：'+v)));if(plan.lockedDays?.length)profile.append(node('p','','锁定日期：'+plan.lockedDays.map(n=>'Day '+n).join('、')));for(const warning of [...new Set([...(plan.validation?.violations||[]),...(plan.warnings||[])])])profile.append(node('p','wb2-warning',warning));}
  function render(p){if(!p||$('#result-section').hidden)return;const changedTrip=tripId!==(p.tripId||C().context().trip?.id);plan=p;tripId=p.tripId||C().context().trip?.id||p.settings.area;active=Math.min(active,p.days.length-1);for(const [n,c] of cache)if(!p.days[n-1]||c.fingerprint!==F.fingerprint(p.days[n-1],p.settings))cache.delete(n);
-  $('#result-title').textContent=C().context().trip?.title||p.title||'我的旅行';const start=p.settings.startDate,end=M.dayDate(start,p.days.length-1);$('#wb-date').textContent=start?start.replaceAll('-','.')+'—'+end.slice(5).replace('-','.'):'日期待定';$('#wb-duration').textContent=p.days.length+'天'+Math.max(0,p.days.length-1)+'晚';const t=root.RoamTripLibrary.get(tripId);$('#wb-undo').disabled=!t?.history?.length;
+  $('#result-title').textContent=C().context().trip?.title||p.title||'我的旅行';const start=p.settings.startDate,end=M.dayDate(start,p.days.length-1);$('#wb-date').textContent=start?start.replaceAll('-','.')+'—'+end.slice(5).replace('-','.'):'日期待定';$('#wb-duration').textContent=p.days.length+'天'+Math.max(0,p.days.length-1)+'晚';$('#wb-undo').disabled=!root.RoamTripLibrary.hasHistory(tripId);
   if(changedTrip){
-   keyword.value='';targetDay.replaceChildren();results.scrollTop=0;
+   keyword.value='';targetDay.replaceChildren();
+   if(results.childElementCount)requestAnimationFrame(()=>{results.scrollTop=0;});
    browsing=desktop()&&p.planningMode==='manual'&&!plan.days.some(d=>entries(d).length);
-   if(browsing){view.assistant=true;view.map=false;fullMap(false);}
+   if(browsing){view.assistant=true;view.map=false;if(shell.classList.contains('map-wide'))fullMap(false);}
    pan={x:18,y:18};mode='all';active=0;selected='';cache.clear();loadChat();}
   if(changedTrip||!chat.length)renderSuggestions();
-  renderProfile();renderBoard();updateLayout();
+  renderProfile();renderBoard();
  }
- function setDayRoutes(p,number,points,legs){if(p!==plan)return;cache.set(number,{points,legs,fingerprint:F.fingerprint(p.days[number-1],p.settings)});refreshLegs(number);markRisks();root.RoamTripReview.refresh(number);scheduleMap();}
+ function setDayRoutes(p,number,points,legs){if(p!==plan)return;cache.set(number,{points,legs,fingerprint:F.fingerprint(p.days[number-1],p.settings)});refreshLegs(number);
+  if(!drag&&world.children[number-1])world.children[number-1]._key=columnKey(p.days[number-1]);
+  markRisks();root.RoamTripReview.refresh(number);
+  if(mode==='all'||active===number-1)scheduleMap();}
  let mapFrame=0;
  function scheduleMap(){
   if(!view.map||mapFrame)return;
@@ -367,7 +418,7 @@
  new ResizeObserver(()=>{
   if(fitMode)fit(true);else transform();
   if(view.map&&mode==='single'&&viewport.clientWidth)revealDay(active);
-  root.RoamWorkbenchMap?.resize();
+  if(view.map)root.RoamWorkbenchMap?.resize();
  }).observe(viewport);
  root.RoamWorkbench={render,setDayRoutes,refreshLegs,invalidateRoutes,needsPath,selectDay:i=>daySelection(i),selectStop:(i,key)=>daySelection(i,key),renderMap:drawMap,renderPool,personalAdded,search,zoom,fit};updateLayout();const p=C().context().plan;if(p){render(p);if(view.map)C().ensureTraffic();}
 })(window);

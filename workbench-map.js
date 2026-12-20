@@ -36,8 +36,21 @@
     try{
       const {AMap,map}=await ensure(container);
       if(container.dataset.mapToken!==token)return;
-      map.clearMap();
       const shown=days.filter(day=>mode==='all'||day.dayNumber===activeDay);
+      // The router replaces paths when it refreshes them. Compare references instead of
+      // serializing thousands of coordinates on every card selection or pane resize.
+      const paths=shown.flatMap(day=>(day.legs||[]).flatMap(leg=>leg.result?.paths||[]));
+      const key=JSON.stringify([mode,shown.map(day=>[
+        day.dayNumber,day.color,
+        (day.points||[]).map(p=>[p.key,p.index,p.poi?.poiId,p.poi?.name,p.poi?.coordinates]),
+        (day.legs||[]).map(l=>[l.from.key,l.to.key,l.result?.paths?.length||0])
+      ])]);
+      map._wbActiveDay=activeDay;map._wbPick=onMarker;
+      if(map._wbKey===key&&paths.length===map._wbPaths.length&&paths.every((p,i)=>p===map._wbPaths[i])){
+        if(map._wbActiveKey!==activeKey)focus(activeKey);
+        return;
+      }
+      map.clearMap();
       const markers=[],lines=[];
       const groups=new Map();
       for(const day of shown){
@@ -61,9 +74,9 @@
         let lastPick=0;
         const pick=()=>{
           const now=Date.now();if(now-lastPick<180)return;lastPick=now;
-          const preferred=dayNumbers.includes(activeDay)?activeDay:dayNumbers[0];
+          const preferred=dayNumbers.includes(map._wbActiveDay)?map._wbActiveDay:dayNumbers[0];
           const item=group.items.find(entry=>entry.day===preferred)||first;
-          onMarker?.(preferred,item.point.key);
+          map._wbPick?.(preferred,item.point.key);
         };
         content.addEventListener('click',event=>{event.stopPropagation();pick();});
         marker.on('click',pick);
@@ -81,7 +94,8 @@
       map._wbMarkers=markers;
       map._wbLines=lines;
       map._wbActiveKey=activeKey;
-      map._wbActiveDay=activeDay;
+      map._wbKey=key;map._wbPaths=paths;
+      if(!markers.length)map._wbFrame=null;
       if(markers.length){
         const frame=markers.length+':'+markers.map(m=>m.getPosition().toString()).join('|')+':'+shown.map(d=>d.dayNumber).join(',')+':'+lines.length;
         if(map._wbFrame!==frame){map.setFitView([...markers,...lines],false,[42,42,42,42],14);map._wbFrame=frame;}
@@ -103,6 +117,7 @@
 
   function focus(key){
     if(!instance)return;
+    instance._wbActiveKey=key;
     for(const marker of instance._wbMarkers||[]){
       marker._wbContent?.classList?.toggle('is-active',marker._wb.keys.includes(key));
     }
