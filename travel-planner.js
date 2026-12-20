@@ -12,7 +12,8 @@
     const requestedStep=new URLSearchParams(location.search).get('step');if(view==='edit'&&requestedStep)qs.set('step',requestedStep);
     settings.areas.filter(id=>id!==settings.area).forEach(id=>qs.append('area',id));
     if(view==='edit'){if(settings.selected.length)qs.set('spots',settings.selected.join(','));if(settings.mustVisit.length)qs.set('must',settings.mustVisit.join(','));}
-    history[push?'pushState':'replaceState'](null,'','/explore/yunnan/planner/?'+qs);
+    const state=view==='edit'&&!push&&requestedStep?{plannerStep:Number(requestedStep),trip:qs.get('trip'),place:qs.get('place')}:null;
+    history[push?'pushState':'replaceState'](state,'','/explore/yunnan/planner/?'+qs);
   }
   function checkStorage(ok){if(!ok)notify('本地存储不可用：当前可继续使用，但刷新后无法恢复。');return ok;}
   function readForm(){
@@ -36,7 +37,7 @@
       const photo=window.RoamAttractionPhotos?.[spot.id];
       if(photo){const thumb=make('img','choice-photo');thumb.src='/'+photo.src;thumb.alt=photo.subject||spot.name+'实景';thumb.loading='lazy';thumb.width=54;thumb.height=60;label.append(thumb);}
       else label.append(make('span','choice-photo-pending','照片待补'));
-      const copy=make('span','choice-copy');copy.append(make('strong','',spot.name),make('small','',spot.zone));
+      const copy=make('span','choice-copy');copy.append(make('strong','',spot.name),make('small','',spot.zone+(spot.estimate?' · 约 '+spot.estimate.min+'–'+spot.estimate.max+' 分钟':'')));
       const flags=[];if(spot.kind.includes('hike'))flags.push('徒步 · 建议独立一天');else if(spot.kind.includes('highland'))flags.push('高海拔 · 留意身体状态');
       copy.append(make('small','choice-caution',flags.join(' · ')));if(photo)copy.append(make('small','choice-photo-credit',photo.author+' · '+photo.license));label.append(copy);
       const mustLabel=make('label','must-visit-toggle'),must=document.createElement('input');must.type='checkbox';must.name='must';must.value=spot.id;must.checked=settings.mustVisit.includes(spot.id);must.setAttribute('aria-label','标记必去：'+spot.name);mustLabel.append(must,make('span','',must.checked?'★':'☆'));
@@ -306,6 +307,6 @@
   $('#regenerate-plan').addEventListener('click',()=>$('#regenerate-dialog').showModal());$('#cancel-regenerate').addEventListener('click',()=>$('#regenerate-dialog').close());
   $('#confirm-regenerate').addEventListener('click',()=>{$('#regenerate-dialog').close();generate(plan.settings);});
   window.RoamAIService.status().then(status=>{const box=$('#ai-service-status');box.hidden=status.configured;box.textContent=status.configured?'已读取 DeepSeek 配置。':status.unavailable?'AI 规划服务尚未启动。':'DeepSeek API Key 尚未配置，配置后即可生成路线。';if(!status.configured){const link=make('a','','查看申请与配置步骤 ↗');link.href='/data/DEEPSEEK.md';link.target='_blank';link.rel='noopener noreferrer';box.append(link);}});
-  window.addEventListener('popstate',()=>location.reload());
+  window.addEventListener('popstate',event=>{if(!window.RoamPlannerUI?.restoreStep(event.state))location.reload();});
 })();
 

@@ -48,7 +48,12 @@
   const placeBody=make('div','wizard-scroll');placeBody.append(recommendationPanel,searchPanel);
   const placeFooter=make('div','wizard-footer');next.textContent='下一步 · 酒店与餐厅 →';placeFooter.append(nextNote,next);
   placeStep.append(intro,modeTabs,placeBody,placeFooter);
-  const personalBody=make('div','wizard-scroll');personalBody.append(personal);
+  const stayHint=make('section','stay-location-hint');
+  const stayTitle=make('strong'),stayDetail=make('p'),staySearch=make('button','','搜索附近住宿 ↗');
+  staySearch.type='button';
+  staySearch.addEventListener('click',()=>window.RoamPlaceSearch.open('hotel',null,null,staySearch.dataset.keyword));
+  stayHint.append(stayTitle,stayDetail,staySearch);
+  const personalBody=make('div','wizard-scroll');personalBody.append(personal,stayHint);
   const personalFooter=make('div','wizard-footer'),personalBack=make('button','planner-step-back','← 返回选择景点'),personalNext=make('button','gold-button','下一步 · 规划设置 →');personalBack.type=personalNext.type='button';personalBack.id='back-to-spots';personalNext.id='continue-to-settings';personalFooter.append(personalBack,personalNext);personalStep.append(personalBody,personalFooter);
   const back=make('button','planner-step-back','← 返回调整地点');back.type='button';back.id='back-to-places';
   const submit=make('div','planner-submit-bar');submit.append($('.generation-note'),$('#generate-plan'));
@@ -56,13 +61,29 @@
   back.textContent='← 返回酒店与餐厅';submit.classList.add('wizard-footer');submit.prepend(back);
   arrangeStep.append(settingsBody,submit);form.replaceChildren(placeStep,personalStep,arrangeStep);
   const nav=make('nav','planner-step-nav');nav.setAttribute('aria-label','规划步骤');
-  const buttons=[['01','选择景点'],['02','酒店与餐厅'],['03','规划设置'],['04','生成路线']].map(([num,label],i)=>{const b=make('button','');b.type='button';b.append(make('span','',num),document.createTextNode(label));if(i<3)b.addEventListener('click',()=>showStep(i+1));else b.disabled=true;nav.append(b);return b;});
+  const buttons=[['01','选择景点'],['02','酒店与餐厅'],['03','规划设置'],['04','生成路线']].map(([num,label],i)=>{const b=make('button','');b.type='button';b.append(make('span','',num),document.createTextNode(label));if(i<3)b.addEventListener('click',()=>showStep(i+1,true));else b.disabled=true;nav.append(b);return b;});
   $('.planning-heading').before(nav);$('.planning-heading .eyebrow').textContent='YOUR YUNNAN JOURNEY';$('.planning-heading p:not(.eyebrow)').textContent='先选你真正想去的地方，剩下的交给安排。';
   $('.demo-buttons')?.remove();$('.rule-explanation')?.remove();
   const heading=make('div','selection-summary-heading');heading.append(make('span','','我的地点清单'),make('strong','','0'));
   const ledger=make('div','selection-ledger');ledger.id='selection-ledger';aside.prepend(heading);aside.append(ledger,make('p','selection-summary-footnote','地点会保留在当前浏览器，调整后可以重新安排。'));
   function update(){
     const ids=[...form.querySelectorAll('input[name=spot]:checked')].map(n=>n.value),custom=window.RoamPlannerPersonal.context().places;
+    const zones=new Map();
+    for(const id of ids){
+      const zone=window.RoamAttractions.get(id)?.zone;
+      if(zone)zones.set(zone,(zones.get(zone)||0)+1);
+    }
+    const [zone,count]=[...zones].sort((a,b)=>b[1]-a[1])[0]||[];
+    const hasHotel=custom.some(p=>p.kind==='hotel');
+    stayHint.hidden=hasHotel||!zone;
+    if(!stayHint.hidden){
+      stayTitle.textContent='还没订酒店？可以先看'+zone;
+      stayDetail.textContent='你选的景点中，有 '+count+' 个在这里。按景点分布推荐，预订前请核对到店路线。';
+      const lead=ids.map(id=>window.RoamAttractions.get(id)).find(spot=>spot?.zone===zone);
+      staySearch.dataset.keyword=lead.name+' 酒店';
+      staySearch.textContent='搜索'+lead.name+'附近住宿 ↗';
+    }
+    personalNext.textContent=!custom.some(p=>['hotel','restaurant'].includes(p.kind))?'暂不添加，去规划设置 →':'下一步 · 规划设置 →';
     heading.querySelector('strong').textContent=String(ids.length+custom.length);ledger.replaceChildren();
     if(!ids.length&&!custom.length)ledger.append(make('p','selection-ledger-empty','还没有想去的地方。可以从左侧景点开始选，也可以搜索自己的酒店和餐厅。'));
     for(const id of ids){const spot=window.RoamAttractions.get(id),row=make('div','selection-ledger-row'),remove=make('button','','×');remove.type='button';remove.setAttribute('aria-label','从清单移除'+spot.name);remove.addEventListener('click',()=>{const input=form.querySelector('input[name=spot][value="'+id+'"]');input.checked=false;input.dispatchEvent(new Event('change',{bubbles:true}));});row.append(make('span','',spot.name),remove);ledger.append(row);}
@@ -74,16 +95,19 @@
     const recommendation=mode==='recommend';recommendationPanel.hidden=!recommendation;searchPanel.hidden=recommendation;
     modeTabs.querySelectorAll('button').forEach(button=>{const active=button.id==='place-mode-'+mode;button.classList.toggle('is-current',active);button.setAttribute('aria-selected',String(active));});
   }
-  function showStep(step){
+  function showStep(step,push=false){
+    const before=Number(document.body.dataset.plannerStep);
     update();if((step===2||step===3)&&next.disabled)return;
     placeStep.hidden=step!==1;personalStep.hidden=step!==2;arrangeStep.hidden=step!==3;document.body.dataset.plannerStep=String(step);
     buttons.forEach((b,i)=>{b.classList.toggle('is-current',i+1===step);if(i+1===step)b.setAttribute('aria-current','step');else b.removeAttribute('aria-current');});
     const titles={1:['先选地点，再出发。','从推荐景点中挑选，也可以搜索自己想去的地方。'],2:['安顿住处，也安排好每一餐。','添加酒店与餐厅；还没决定，可以跳过这一步。'],3:['按你的节奏，安排这一程。','选择天数、旅行偏好和出行方式，再生成路线。']};
     $('#planning-title').textContent=titles[step][0];$('.planning-heading p:not(.eyebrow)').textContent=titles[step][1];
-    if(document.body.dataset.plannerView==='edit'){const qs=new URLSearchParams(location.search);qs.set('step',String(step));const selected=[...form.querySelectorAll('input[name=spot]:checked')].map(input=>input.value),must=[...form.querySelectorAll('input[name=must]:checked')].map(input=>input.value);if(selected.length)qs.set('spots',selected.join(','));else qs.delete('spots');if(must.length)qs.set('must',must.join(','));else qs.delete('must');history.replaceState(null,'',location.pathname+'?'+qs);}
+    if(document.body.dataset.plannerView==='edit'){const qs=new URLSearchParams(location.search);qs.set('step',String(step));const selected=[...form.querySelectorAll('input[name=spot]:checked')].map(input=>input.value),must=[...form.querySelectorAll('input[name=must]:checked')].map(input=>input.value);if(selected.length)qs.set('spots',selected.join(','));else qs.delete('spots');if(must.length)qs.set('must',must.join(','));else qs.delete('must');const method=push&&before!==step?'pushState':'replaceState';
+      history[method]({plannerStep:step,trip:qs.get('trip'),place:qs.get('place')},'',location.pathname+'?'+qs);
+    }
     if($('#arrival-window').value!=='full'||$('#departure-window').value!=='full'||$('#arrival-time').value||$('#departure-time').value||!$('#same-end').checked||$('#additional-areas input:checked'))advanced.open=true;
   }
-  next.addEventListener('click',()=>showStep(2));back.addEventListener('click',()=>showStep(2));personalBack.addEventListener('click',()=>showStep(1));personalNext.addEventListener('click',()=>showStep(3));
+  next.addEventListener('click',()=>showStep(2,true));back.addEventListener('click',()=>showStep(2,true));personalBack.addEventListener('click',()=>showStep(1,true));personalNext.addEventListener('click',()=>showStep(3,true));
   form.addEventListener('change',update);new MutationObserver(update).observe($('#personal-places-list'),{childList:true,subtree:true});new MutationObserver(update).observe($('#planner-spot-choices'),{childList:true,subtree:true});$('#plan-area').addEventListener('change',()=>showStep(1));
   function searchPlaces(){if(searchInput.value.trim().length<2){searchHint.textContent='请输入至少两个字，再搜索你想去的地方。';searchInput.focus();return;}window.RoamPlaceSearch.open('other',null,null,searchInput.value.trim());}
   searchButton.addEventListener('click',searchPlaces);searchInput.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();event.stopPropagation();searchPlaces();}});
@@ -103,6 +127,14 @@
   function beginGeneration(){waitDialog.dataset.state='loading';waitTitle.textContent='正在安排，你的云南之旅';waitCopy.textContent='DeepSeek 正在结合你选的地点与旅行偏好编排。生成后还会核验道路交通。';dismissWait.hidden=true;progress.hidden=false;if(!waitDialog.open)waitDialog.showModal();buttons[3].classList.add('is-current');}
   function generationFailed(cancelled){waitDialog.dataset.state='error';waitTitle.textContent=cancelled?'已暂停这次安排':'这次安排还未完成';waitCopy.textContent='你选的地点与设置都已保留，可以重试或返回调整。';dismissWait.hidden=false;}
   function endGeneration(){waitDialog.close();buttons[3].classList.remove('is-current');}
-  window.RoamPlannerUI=Object.freeze({showStep,update,showPlaceMode,beginGeneration,generationFailed,endGeneration});
+  function restoreStep(state){
+    if(!state?.plannerStep||document.body.dataset.plannerView!=='edit')return false;
+    const qs=new URLSearchParams(location.search);
+    const current=window.RoamJourneyController.context();
+    if(qs.get('view')!=='edit'||(current.trip?.id||null)!==state.trip||current.settings.area!==state.place)return false;
+    showStep(next.disabled?1:state.plannerStep);
+    return true;
+  }
+  window.RoamPlannerUI=Object.freeze({showStep,restoreStep,update,showPlaceMode,beginGeneration,generationFailed,endGeneration});
   const initialStep=Number(new URLSearchParams(location.search).get('step'));showStep([1,2,3].includes(initialStep)&&!next.disabled?initialStep:1);showPlaceMode('recommend');
 })();
