@@ -1,0 +1,42 @@
+#trip-export{margin:auto;padding:0;box-sizing:border-box;width:min(1090px,95vw);max-width:none;max-height:94dvh;border:0;border-radius:17px;background:#fcfbf6;color:#274a3b;box-shadow:0 24px 80px #0d231c55;overflow:hidden;font:14px/1.55 system-ui,sans-serif}
+#trip-export::backdrop{background:#0d2723aa}
+#trip-export header{box-sizing:border-box;height:62px;display:flex;align-items:center;justify-content:space-between;padding:0 22px;border-bottom:1px solid #dce1d5}
+#trip-export :is(h2,h3,p){margin:0}
+#trip-export h2{font:600 21px/1.5 system-ui,sans-serif;letter-spacing:.04em}
+#trip-export h3{font-size:17px}
+#trip-export button{background:#fafbf6;color:#264f39;font:inherit;cursor:pointer;padding:9px 12px;border-radius:7px;border:1px solid #bfcfbe}
+#trip-export button:enabled:hover{background:#e9efe3}
+#trip-export button:disabled{cursor:wait;opacity:.65}
+#trip-export :focus-visible{outline:2px solid #a9742b;outline-offset:2px}
+#trip-export .tx-close{font-size:25px;line-height:1;border:none;padding:6px 11px;background:transparent}
+.tx-layout{display:grid;grid-template-columns:minmax(0,1fr) 292px;height:min(795px,calc(92dvh - 62px))}
+.tx-preview,#trip-export aside{min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.tx-preview{padding:20px;background:#e6eae1}
+.tx-preview svg{display:block;width:100%;height:auto;margin:0 auto 18px;box-shadow:0 3px 14px #20372b16;overflow:hidden;border-radius:5px}
+.tx-preview svg:last-child{margin-bottom:0}
+#trip-export aside{padding:20px 22px}
+#trip-export label{display:flex;align-items:center;gap:9px;padding:7px 0;cursor:pointer}
+#trip-export label:has(:disabled){cursor:default;color:#839084}
+#trip-export input{accent-color:#345f49;width:16px;height:16px;margin:0;cursor:inherit}
+#trip-export p{font-size:12px;color:#5c705f;line-height:1.65}
+#trip-export .tx-info{margin:3px 0 12px}
+#trip-export .tx-privacy{margin:10px 0 16px;background:#f1efe0;padding:8px 11px;color:#735b36;border-radius:7px}
+#trip-export button.tx-save{display:block;width:100%;background:#315c46;color:#fffef6;font-weight:600;border:0;padding:12px}
+#trip-export button.tx-save:hover{background:#234834}
+.tx-actions{display:grid;grid-template-columns:1fr 1fr;margin-top:9px;gap:8px}
+#trip-export .tx-status{margin-top:9px;color:#315c46}
+.tx-fallback{box-sizing:border-box;width:100%;height:86px;background:white;border:1px solid #c8d4c5;font:inherit}
+.tx-backup{border-top:1px solid #dce1d5;margin-top:18px;padding-top:14px;color:#5a685c;font-size:13px}
+.tx-backup summary{cursor:pointer}
+#trip-export .tx-backup p{margin:9px 0}
+@media(max-height:680px){
+ #trip-export aside{padding:14px 20px}
+ #trip-export label{padding:5px 0}
+}
+@page itinerary{size:A4 portrait;margin:0}
+@media print{
+ html:has(#tx-paper),body:has(>#tx-paper),body:has(>#tx-paper) #tx-paper[hidden]{display:block!important;overflow:visible!important;width:auto!important;height:auto!important;min-height:0!important;max-height:none!important;padding:0!important;margin:0!important;position:static!important;background:white!important;page:itinerary}
+ body:has(>#tx-paper)>:not(#tx-paper),body:has(>#tx-paper)::before,body:has(>#tx-paper)::after,#trip-export::backdrop{display:none!important}
+ #tx-paper svg{display:block;width:186mm;height:auto;margin:12mm auto 0;overflow:hidden;break-inside:avoid;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+ #tx-paper svg+svg{break-before:page}
+}

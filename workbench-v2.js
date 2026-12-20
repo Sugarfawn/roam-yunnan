@@ -414,7 +414,8 @@
  }
  function invalidateRoutes(numbers){for(const n of numbers)cache.delete(n);}
  function needsPath(p,day){return view.map&&p===plan&&!route(day);}
- $('#wb-undo').onclick=()=>{const t=root.RoamTripLibrary.get(tripId);if(t?.history?.length)C().restore(t.history.length-1);};$('#wb-export').onclick=()=>{const p=root.RoamTripLibrary.get(tripId);if(!p)return;const a=node('a');const url=URL.createObjectURL(new Blob([JSON.stringify(p,null,2)],{type:'application/json'}));a.href=url;a.download=String(p.title||'云南行程').replace(/[\\/:*?"<>|]/g,'_')+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),500);};
+ $('#wb-undo').onclick=()=>{const t=root.RoamTripLibrary.get(tripId);if(t?.history?.length)C().restore(t.history.length-1);};
+ $('#wb-export').onclick=()=>root.RoamTripExport.exportTrip(tripId,C().context().plan);
  new ResizeObserver(()=>{
   if(fitMode)fit(true);else transform();
   if(view.map&&mode==='single'&&viewport.clientWidth)revealDay(active);
