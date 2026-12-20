@@ -97,3 +97,30 @@
  @container(max-width:760px){.wb2-canvas-head>span{display:none}.wb2-canvas-controls{width:100%;justify-content:space-between;flex-wrap:wrap}}
 }
 @media(max-width:950px){.wb2-timeline,.wb2-divider,.wb2-map-panel .wb2-pane-head button:first-of-type{display:none}}
+
+.wb2-catalogue,.wb-actions .wb2-browse{display:none}
+@media(max-width:950px){.wb-actions button.wb2-browse{display:none!important}}
+@media(min-width:951px){
+ .wb-actions .wb2-browse{display:inline-flex}
+ .wb-actions button[aria-pressed=true]{background:#e3ecdf;color:#284932;border-color:#c2d4b9}
+ .wb2-assistant.is-browsing>:not(.wb2-catalogue){display:none}
+ .is-browsing .wb2-catalogue{display:flex;flex-direction:column;min-height:0;height:100%;color:#35563f}
+ .wb2-catalogue .wb2-pane-head span{margin-right:10px;color:#64775f;font-size:12px}
+ .wb2-filters{display:grid;gap:8px;padding:12px 14px;border-bottom:1px solid #dce4d7}
+ .wb2-filters input,.wb2-filters select{box-sizing:border-box;width:100%;min-width:0;background:#ffffffbc;border:1px solid #cfdccc;color:inherit;padding:9px;border-radius:6px;font-size:13px}
+ .wb2-filters small,.wb2-spot small{font-size:12px;color:#63745d;line-height:1.6}
+ .wb2-results{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+ .wb2-spot{display:flex;align-items:center;gap:10px;margin:0 12px;border-bottom:1px solid #dfe6dc;padding:12px 2px}
+ .wb2-spot[draggable=true]{cursor:grab}
+ .wb2-spot:hover{background:#ebf0e4}
+ .wb2-spot img{width:57px;height:67px;object-fit:cover;border-radius:6px}
+ .wb2-spot>div{flex:1;min-width:0}
+ .wb2-spot strong{font-size:14px;font-weight:500;line-height:1.5}
+ .wb2-spot small{display:block}
+ .wb2-spot button,.wb2-more{background:#e6eee0;color:#365f42;border:0;border-radius:6px;font-size:12px;padding:8px;min-height:34px}
+ .wb2-spot .wb2-add{border-radius:50%;font-size:19px;line-height:1;width:35px}
+ .wb2-spot button:hover,.wb2-more:hover{color:#fff;background:#3d684c}
+ .wb2-spot button:disabled{opacity:.4}
+ .wb2-more{margin:12px;flex:none;font-size:13px}
+ .wb2-missing{margin:18px;font-size:13px;line-height:1.7}
+}

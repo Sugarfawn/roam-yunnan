@@ -64,8 +64,81 @@
  divider.addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();setMapWidth(mapPanel.clientWidth+(e.key==='ArrowLeft'?32:-32));}});
  const mapTabs=node('div','wb2-map-tabs'),map=node('div','wb2-map');map.id='workbench-map';const legend=node('div','wb2-legend'),mapNote=node('p','wb2-map-note');mapPanel.append(mh,mapTabs,map,legend,mapNote);
  // Keep legacy hooks for save, history and generation; only this module renders the result.
- const top=$('.wb-actions');const assistantToggle=button('AI 助手',()=>collapse('assistant')),mapToggle=button('路线地图',()=>collapse('map'));
- top.prepend(assistantToggle,mapToggle,button('旅行信息',()=>root.RoamJourneyUI.editMeta()),button('历史',()=>root.RoamJourneyUI.revisions()));
+ const top=$('.wb-actions');const assistantToggle=button('AI 助手',()=>togglePane(false)),mapToggle=button('路线地图',()=>collapse('map'));
+ let browsing=false;
+ const browseToggle=button('景点库',()=>togglePane(true),'wb2-browse');
+ const catalogue=node('section','wb2-catalogue'),catalogueHead=node('header','wb2-pane-head');
+ const keyword=node('input'),targetDay=node('select'),results=node('div','wb2-results'),total=node('span');
+ keyword.type='search';keyword.placeholder='搜索景点或片区';keyword.setAttribute('aria-label',keyword.placeholder);
+ targetDay.setAttribute('aria-label','添加到哪一天');
+ catalogueHead.append(node('strong','','景点库'),total,button('收起',()=>togglePane(true)));
+ const filters=node('div','wb2-filters');
+ filters.append(keyword,targetDay,node('small','','点 ＋ 加到所选日期，或拖到任意一天'));
+ const mapSearch=button('在高德搜索更多地点 ↗',()=>search(Number(targetDay.value||1)-1,keyword.value.trim()),'wb2-more');
+ catalogue.append(catalogueHead,filters,results,mapSearch);assistant.append(catalogue);
+ keyword.addEventListener('input',()=>{results.scrollTop=0;listSpots();});
+ targetDay.addEventListener('change',()=>{active=Number(targetDay.value)-1;revealDay(active);listSpots();});
+ function togglePane(wantLibrary){
+  if(view.assistant&&browsing===wantLibrary){collapse('assistant');return;}
+  browsing=wantLibrary;
+  if(!view.assistant)collapse('assistant');else updateLayout();
+  if(browsing)keyword.focus();
+ }
+ function refreshCatalogue(){
+  const last=targetDay.value;
+  targetDay.replaceChildren();
+  for(const day of plan.days){
+   const n=day.dayNumber,date=M.dayDate(plan.settings.startDate,n-1);
+   const opt=new Option('添加到第 '+n+' 天'+(date?' · '+date.slice(5):''),String(n));
+   opt.disabled=day.type==='transfer';targetDay.append(opt);
+  }
+  if([...targetDay.options].some(o=>o.value===last&&!o.disabled))targetDay.value=last;
+  else targetDay.value=[...targetDay.options].find(o=>!o.disabled)?.value||'';
+  listSpots();
+ }
+ function listSpots(){
+  if(!plan)return;
+  const term=keyword.value.trim().toLowerCase(),day=Number(targetDay.value);
+  const assigned=new Map(plan.days.flatMap(d=>d.stops.map(id=>[id,d.dayNumber])));
+  const spots=plan.settings.areas.flatMap(a=>A.byRegion[a]||[]).filter(s=>(s.name+' '+s.zone).toLowerCase().includes(term));
+  const fragment=document.createDocumentFragment();
+  total.textContent=spots.length+' 处';
+  for(const s of spots){
+   const used=assigned.get(s.id),row=node('article','wb2-spot'),copy=node('div');
+   const photo=root.RoamAttractionPhotos?.[s.id];
+   if(photo){const img=node('img');img.alt='';img.src='/'+photo.src;img.loading='lazy';img.draggable=false;row.append(img);}
+   copy.append(node('strong','',s.name),node('small','',s.zone));
+   if(s.estimate)copy.append(node('small','',s.estimate.min+'–'+s.estimate.max+' 分钟'));
+   row.append(copy);row.dataset.spot=s.id;
+   if(used){
+    row.append(button('第'+used+'天',()=>{revealDay(used-1);const card=world.querySelector('[data-key="'+CSS.escape(s.id)+'"]');
+     if(card){
+      card.focus({preventScroll:true});
+      const list=card.parentElement;list.scrollTop=card.offsetTop-list.offsetTop;
+      const top=card.getBoundingClientRect().top-viewport.getBoundingClientRect().top;
+      pan.y+=Math.min(0,viewport.clientHeight-card.offsetHeight*scale-16-top)+Math.max(0,16-top);transform();
+     }},'wb2-used'));
+   }else{
+    const add=button('＋',()=>{
+     if(commit([{type:'add_stop',stopId:s.id,toDay:day}],'添加景点：'+s.name)){
+      revealDay(day-1);C().notify('已将'+s.name+'加入第 '+day+' 天');
+     }
+    },'wb2-add');
+    add.disabled=plan.days[day-1]?.area!==s.area||plan.days[day-1]?.type==='transfer';
+    add.title=add.disabled?'请切换到同地区的游玩日':'添加'+s.name+'到第'+day+'天';
+    add.setAttribute('aria-label',add.title);row.append(add);row.draggable=true;
+    row.addEventListener('dragstart',event=>{
+     drag={entry:{type:'attraction',id:s.id,key:s.id,spot:s,name:s.name},day:0};
+     event.dataTransfer.setData('text/plain',s.id);event.dataTransfer.effectAllowed='move';
+    });
+    row.addEventListener('dragend',()=>{if(redrawAfterDrag){redrawAfterDrag=false;renderBoard();}});
+   }
+   fragment.append(row);
+  }
+  if(!spots.length)fragment.append(node('p','wb2-missing',term?'未匹配到景点，可以试试高德搜索。':'这里暂时没有收录景点，可以使用高德搜索。'));
+  results.replaceChildren(fragment);
+ }
+ top.prepend(browseToggle,assistantToggle,mapToggle,button('旅行信息',()=>root.RoamJourneyUI.editMeta()),button('历史',()=>root.RoamJourneyUI.revisions()));
  function collapse(which){
   if(shell.classList.contains('map-wide'))fullMap(false);
   view[which]=!view[which];
@@ -77,7 +150,11 @@
   updateLayout();if(view.map)C().ensureTraffic();
   try{localStorage.setItem('roam.workbench.view',JSON.stringify(view));}catch{}
  }
- function updateLayout(){shell.classList.toggle('no-assistant',!view.assistant);shell.classList.toggle('no-map',!view.map);assistantToggle.setAttribute('aria-pressed',String(view.assistant));mapToggle.setAttribute('aria-pressed',String(view.map));requestAnimationFrame(()=>{if(fitMode)fit(true);else transform();root.RoamWorkbenchMap?.resize();if(view.map){if(mode==='single')revealDay(active);drawMap();}});}
+ function updateLayout(){shell.classList.toggle('no-assistant',!view.assistant);shell.classList.toggle('no-map',!view.map);assistant.classList.toggle('is-browsing',browsing);assistant.setAttribute('aria-label',browsing?'景点库':'漫游助手对话');
+  assistantToggle.setAttribute('aria-pressed',String(view.assistant&&!browsing));
+  browseToggle.setAttribute('aria-pressed',String(view.assistant&&browsing));
+  if(view.assistant&&browsing)refreshCatalogue();
+  mapToggle.setAttribute('aria-pressed',String(view.map));requestAnimationFrame(()=>{if(fitMode)fit(true);else transform();root.RoamWorkbenchMap?.resize();if(view.map){if(mode==='single')revealDay(active);drawMap();}});}
  function transform(){
   const width=viewport.clientWidth;
   if(!width||!plan)return;
@@ -155,7 +232,11 @@
  function renderProfile(){profile.replaceChildren(node('summary','','这趟旅行的偏好与提醒'));const pairs=Object.entries(plan.profile||{});if(!pairs.length)profile.append(node('p','','还没有补充偏好，可在聊天中告诉我。'));else pairs.forEach(([k,v])=>profile.append(node('p','',({companions:'同行',mobility:'步行',startTime:'出发',transport:'交通',interests:'兴趣',avoid:'避免',notes:'备注'})[k]+'：'+v)));if(plan.lockedDays?.length)profile.append(node('p','','锁定日期：'+plan.lockedDays.map(n=>'Day '+n).join('、')));for(const warning of [...new Set([...(plan.validation?.violations||[]),...(plan.warnings||[])])])profile.append(node('p','wb2-warning',warning));}
  function render(p){if(!p||$('#result-section').hidden)return;const changedTrip=tripId!==(p.tripId||C().context().trip?.id);plan=p;tripId=p.tripId||C().context().trip?.id||p.settings.area;active=Math.min(active,p.days.length-1);for(const [n,c] of cache)if(!p.days[n-1]||c.fingerprint!==F.fingerprint(p.days[n-1],p.settings))cache.delete(n);
   $('#result-title').textContent=C().context().trip?.title||p.title||'我的旅行';const start=p.settings.startDate,end=M.dayDate(start,p.days.length-1);$('#wb-date').textContent=start?start.replaceAll('-','.')+'—'+end.slice(5).replace('-','.'):'日期待定';$('#wb-duration').textContent=p.days.length+'天'+Math.max(0,p.days.length-1)+'晚';const t=root.RoamTripLibrary.get(tripId);$('#wb-undo').disabled=!t?.history?.length;
-  if(changedTrip){pan={x:18,y:18};mode='all';active=0;selected='';cache.clear();loadChat();}
+  if(changedTrip){
+   keyword.value='';targetDay.replaceChildren();results.scrollTop=0;
+   browsing=desktop()&&p.planningMode==='manual'&&!plan.days.some(d=>entries(d).length);
+   if(browsing){view.assistant=true;view.map=false;fullMap(false);}
+   pan={x:18,y:18};mode='all';active=0;selected='';cache.clear();loadChat();}
   if(changedTrip||!chat.length)renderSuggestions();
   renderProfile();renderBoard();updateLayout();
  }
