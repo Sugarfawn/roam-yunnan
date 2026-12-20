@@ -9,6 +9,8 @@
   <link rel="preload" as="image" href="assets/selected/meili-background.webp" fetchpriority="high">
   <link rel="stylesheet" href="home.css?v=selected-photos-1">
   <script src="home-photos.js?v=selected-photos-1" defer></script>
+  <script src="destinations.js" defer></script>
+  <script src="trip-library.js" defer></script>
   <script src="home.js?v=explore-map-1" defer></script>
 </head>
 <body class="home-page">
@@ -20,7 +22,7 @@
     <div class="home-shade" aria-hidden="true"></div>
     <header class="home-header">
       <a class="home-brand" href="/" aria-label="漫游云南首页"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17.5"/><path d="m26.5 13.5-4.4 8.6-8.6 4.4 4.4-8.6z"/><circle cx="20" cy="20" r="1"/></svg><span>漫游<small>ROAM / YUNNAN</small></span></a>
-      <nav aria-label="首页导航"><a class="home-nav-current" href="/">首页<span></span></a><a href="/explore/yunnan/">风景灵感</a><button type="button" id="photo-credits">关于影像 <span aria-hidden="true">↗</span></button></nav>
+      <nav aria-label="首页导航"><a class="home-nav-current" href="/">首页<span></span></a><a href="/explore/yunnan/">风景灵感</a><button type="button" id="home-library" aria-haspopup="dialog">我的旅行</button><button type="button" id="photo-credits">关于影像 <span aria-hidden="true">↗</span></button></nav>
       <div class="header-note"><span class="header-note-dot"></span> 把旅行，交给期待</div>
     </header>
     <div class="home-layout">
@@ -28,6 +30,7 @@
         <div class="home-eyebrow"><span></span> A JOURNEY LESS ORDINARY</div>
         <div id="home-text" class="home-text"><h1 id="cover-title"><span>去梅里雪山，</span><span>等风把云慢慢吹散。</span></h1><p id="cover-description">望向深色天空下的雪峰，留一段时间给远方。<br>让一程高原风景，留在眼前久一点。</p></div>
         <a class="home-cta" id="cover-plan" href="/explore/yunnan/" aria-label="开启旅程，打开云南风景灵感地图"><span>开启旅程</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15m-5-5 5 5-5 5"/></svg></a>
+        <a id="home-resume" hidden><span>继续上次旅行</span><strong></strong><span aria-hidden="true">↗</span></a>
         <div class="copy-footnote"><span class="fine-line"></span> 不赶路，只感受。</div>
       </section>
       <section class="home-gallery" aria-label="云南风景选择">
@@ -43,6 +46,13 @@
     <div class="home-caption"><div class="home-location"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 10c0 4-6 10-6 10S6 14 6 10a6 6 0 0 1 12 0Z"/><circle cx="12" cy="10" r="2"/></svg><span id="cover-location">德钦 · 梅里雪山</span><span class="location-divider"></span><small id="cover-english">MEILI SNOW MOUNTAINS</small></div><button type="button" id="photo-credit-link">摄影 / <span id="cover-author">Lu Li</span> <span aria-hidden="true">↗</span></button></div>
     <span id="cover-announcement" class="sr-only" role="status" aria-live="polite"></span>
   </main>
+  <dialog class="home-dialog" id="home-trips" aria-labelledby="home-trips-title">
+    <button type="button" class="dialog-close" data-close aria-label="关闭我的旅行">×</button>
+    <span class="dialog-kicker">MY JOURNEYS</span><h2 id="home-trips-title">我的旅行</h2>
+    <p class="dialog-intro">保存在当前浏览器，最近编辑的旅行排在最前面。</p>
+    <div id="home-trip-list"></div>
+    <a class="home-new-trip" href="/explore/yunnan/">＋ 开始新旅行</a>
+  </dialog>
   <dialog class="home-dialog credits-dialog" id="credits-dialog" aria-labelledby="credits-title"><button type="button" class="dialog-close" data-close aria-label="关闭影像信息">×</button><span class="dialog-kicker">THROUGH THEIR LENS</span><h2 id="credits-title">风景背后的镜头</h2><p class="dialog-intro">真实的云南，来自摄影者的记录。</p><div id="credits-list"></div><p class="dialog-footnote">五张作品由你选定，来自 Pexels 与 Unsplash。原始高清文件保存在本地，背景和卡片由对应同一原图裁切、转换为 WebP，未做调色。署名、来源与平台授权说明随作品保留。</p></dialog>
   <!-- 原旅行规划布局仅作为未渲染模板保留；首页不加载 app.js / planner.js。 -->
   <template id="planning-view-template">

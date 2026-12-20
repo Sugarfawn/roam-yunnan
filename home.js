@@ -182,6 +182,37 @@
     touchStart = null;
   }, { passive: true });
   // Homepage and exploration navigation use native anchors; the carousel stays independent.
+  const resume=$('#home-resume'),shelf=$('#home-trips'),library=window.RoamTripLibrary;
+  function tripLink(t){
+    const params=new URLSearchParams({place:t.area,trip:t.id,view:t.hasPlan?'result':'edit'});
+    if(!t.hasPlan&&t.step)params.set('step',t.step);
+    return '/explore/yunnan/planner/?'+params;
+  }
+  function refreshResume(){
+    const last=library?.list()[0];
+    resume.hidden=!last;
+    if(!last)return;
+    resume.href=tripLink(last);
+    resume.querySelector('strong').textContent=last.title;
+    resume.title='继续上次旅行 · '+last.title;
+  }
+  function showTrips(){
+    const list=$('#home-trip-list'),trips=library.list();
+    list.replaceChildren();
+    for(const t of trips){
+      const row=document.createElement('a'),title=document.createElement('strong'),detail=document.createElement('small');
+      row.href=tripLink(t);
+      title.textContent=t.title;
+      detail.textContent=[window.RoamDestinations.get(t.area).city,t.days+'天',t.startDate,t.hasPlan?'继续编辑':'规划草稿'].filter(Boolean).join(' · ');
+      row.append(title,detail);list.append(row);
+    }
+    if(!trips.length)list.textContent=library.available()?'还没有旅行，先去地图选一个目的地吧。':'无法读取本地旅行，请检查浏览器存储设置。';
+    openDialog(shelf);
+  }
+  $('#home-library').addEventListener('click',showTrips);
+  window.addEventListener('pageshow',()=>{library.refresh();refreshResume();});
+  window.addEventListener('storage',e=>{if(!e.key||e.key==='roam.yunnan.journeys.v1'){library.refresh();refreshResume();if(shelf.open)showTrips();}});
+  refreshResume();
   $('#photo-credits').addEventListener('click', () => openDialog($('#credits-dialog')));
   $('#photo-credit-link').addEventListener('click', () => openDialog($('#credits-dialog')));
   document.addEventListener('visibilitychange', syncPlayback);

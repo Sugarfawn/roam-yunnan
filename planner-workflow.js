@@ -104,6 +104,7 @@
     $('#planning-title').textContent=titles[step][0];$('.planning-heading p:not(.eyebrow)').textContent=titles[step][1];
     if(document.body.dataset.plannerView==='edit'){const qs=new URLSearchParams(location.search);qs.set('step',String(step));const selected=[...form.querySelectorAll('input[name=spot]:checked')].map(input=>input.value),must=[...form.querySelectorAll('input[name=must]:checked')].map(input=>input.value);if(selected.length)qs.set('spots',selected.join(','));else qs.delete('spots');if(must.length)qs.set('must',must.join(','));else qs.delete('must');const method=push&&before!==step?'pushState':'replaceState';
       history[method]({plannerStep:step,trip:qs.get('trip'),place:qs.get('place')},'',location.pathname+'?'+qs);
+      if(push&&before!==step)window.RoamJourneyController.saveStep();
     }
     if($('#arrival-window').value!=='full'||$('#departure-window').value!=='full'||$('#arrival-time').value||$('#departure-time').value||!$('#same-end').checked||$('#additional-areas input:checked'))advanced.open=true;
   }
@@ -133,6 +134,7 @@
     const current=window.RoamJourneyController.context();
     if(qs.get('view')!=='edit'||(current.trip?.id||null)!==state.trip||current.settings.area!==state.place)return false;
     showStep(next.disabled?1:state.plannerStep);
+    window.RoamJourneyController.saveStep();
     return true;
   }
   window.RoamPlannerUI=Object.freeze({showStep,restoreStep,update,showPlaceMode,beginGeneration,generationFailed,endGeneration});

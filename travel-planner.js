@@ -168,8 +168,10 @@
     if(plan.ai){$('#ai-result-title').textContent=plan.ai.title;$('#ai-result-text').textContent=plan.ai.summary;$('#ai-result-source').textContent='DeepSeek · '+plan.ai.model+' · '+(plan.ai.edited?'已手动调整，说明来自原 AI 版本；当前结果重新经过规则检查。':'依据项目景点与用户选择生成；道路查询参与下方每日负荷核验，开放、预约与园内接驳仍需确认。');}
     const sources=[...new Set(plan.days.map(day=>day.source).filter(Boolean))],classicText=(plan.templates||[]).map(item=>item.reason).filter(Boolean).join(' ');const reason=$('#template-reason');reason.hidden=!classicText&&!sources.length;reason.textContent=classicText?`人工整理参考模板：${classicText} 资料仅支持景点与片区关系，不是实测交通线路。`:'按地区片区整理为参考草案。未核实交通的地点不显示精确路线时间。';
     renderWarnings();renderUnassigned();updateLinks();
-    if(window.RoamWorkbench)window.RoamWorkbench.render(plan);else{renderTabs();renderDay();}
-    window.RoamJourneyUI?.render();startTraffic();persistTrip();
+    if(!window.RoamWorkbench){renderTabs();renderDay();}
+    if(window.RoamJourneyUI)window.RoamJourneyUI.render();
+    else window.RoamWorkbench?.render(plan);
+    startTraffic();persistTrip();
   }
   async function generate(override=null){
     if(generationController)return;stopTraffic();
@@ -230,7 +232,7 @@
     if(!activeTrip)return true;
     if(plan?.tripId===activeTrip.id&&plan.title)activeTrip.title=plan.title;
     activeTrip.startDate=(document.body.dataset.plannerView==='result'&&plan?plan.settings:settings).startDate||'';
-    const payload={...activeTrip,settings:plan&&document.body.dataset.plannerView==='result'?plan.settings:settings,
+    const payload={...activeTrip,step:Number(document.body.dataset.plannerStep)||1,settings:plan&&document.body.dataset.plannerView==='result'?plan.settings:settings,
       plan:plan&&plan.tripId===activeTrip.id?plan:activeTrip.plan||null,mode:activeTrip.mode};
     const ok=window.RoamTripLibrary.save(payload,{revision,label});if(!ok)notify('旅行记录保存失败，可能存储空间不足。当前编辑仍保留，请先导出行程。');return ok;
   }
@@ -242,19 +244,25 @@
   }
   window.RoamJourneyController={
     ensureTraffic:()=>startTraffic(),
+    saveStep(){if(activeTrip&&document.body.dataset.plannerView==='edit'){settings=readForm();persistTrip();}},
     context(){return{settings:document.body.dataset.plannerView==='edit'?readForm():settings,plan,trip:activeTrip,initialEntry:!query.has('trip')&&!query.has('spots')&&!query.has('step')&&!query.has('demo')};},
     create(value){
       stopTraffic();const seed=value.fresh?{area:value.area||settings.area,days:value.days}:{...(document.body.dataset.plannerView==='result'?settings:readForm())};
       settings=R.normalize({...seed,area:value.area||settings.area,days:value.days,startDate:value.startDate,planningMode:value.mode,aiProfile:{}});
       area=settings.area;activeTrip={id:window.RoamTripLibrary.id(),title:value.title,startDate:value.startDate,mode:value.mode,settings};
-      plan=null;checkStorage(S.setDraft(settings));persistTrip();
+      plan=null;checkStorage(S.setDraft(settings));
       if(value.mode==='manual'){plan=window.RoamTripModel.create(settings,activeTrip);plan.tripId=activeTrip.id;storePlan();route('result',true);renderResult();}
-      else{showForm(true);window.RoamJourneyUI?.render();}
+      else{showForm(true);persistTrip();window.RoamJourneyUI?.render();}
     },
     reset(){stopTraffic();if(plan)S.removePlan(plan.settings.area);activeTrip=null;plan=null;settings=R.normalize({area});showForm(true);},
     open(id){
       const trip=window.RoamTripLibrary.get(id);if(!trip)return;stopTraffic();activeTrip=trip;settings=R.normalize(trip.settings);area=settings.area;plan=trip.plan?R.validatePlan(trip.plan):null;
-      checkStorage(S.setDraft(settings));if(plan){route('result',true);renderResult();}else showForm(true);
+      checkStorage(S.setDraft(settings));if(plan){route('result',true);renderResult();}
+      else{
+        showForm(true);
+        if([2,3].includes(trip.step))window.RoamPlannerUI?.showStep(trip.step);
+        window.RoamJourneyUI?.render();
+      }
     },
     update:replaceCurrent,notify:toast,edit(){settings=plan.settings;showForm(true);},
     generate(){settings=R.normalize({...settings,planningMode:'ai',aiProfile:{...settings.aiProfile,confirmed:false}});showForm(true);window.RoamPlannerUI?.showStep(3);},
