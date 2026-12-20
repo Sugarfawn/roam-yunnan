@@ -65,3 +65,35 @@
  }
  body.planner-workspace[data-planner-view=result] .wb2-card-actions{opacity:.9}
 }
+
+@media(min-width:951px){
+ .wb2-shell{transition:none}
+ .wb2-shell.no-assistant:not(.no-map){grid-template-columns:0 minmax(0,1fr) clamp(320px,var(--map-width,36vw),calc(100% - 500px))}
+ .wb2-shell.map-wide:not(.no-map){grid-template-columns:0 0 1fr}
+ .map-wide .wb2-canvas,.map-wide .wb2-divider{visibility:hidden}
+ .wb2-map-panel{position:relative}
+ .wb2-map-panel .wb2-pane-head{gap:8px}
+ .wb2-pane-head strong{margin-right:auto}
+ .wb2-divider{position:absolute;z-index:5;inset:0 auto 0 0;width:9px;cursor:col-resize;touch-action:none;background:#e8ede4}
+ .wb2-divider:after{content:'';position:absolute;top:46%;left:3px;width:3px;height:42px;background:#9aad9b;border-radius:3px}
+ .wb2-divider:hover:after,.wb2-divider:focus-visible:after{background:#38644f}
+ .wb2-map-tabs,.wb2-legend{overflow-x:auto;white-space:nowrap;padding-left:18px;scrollbar-width:thin}
+ .wb2-map-tabs button,.wb2-pane-head button,.wb2-canvas-head button,.wb2-lock,.wb2-card-actions button,.wb2-day-foot button{font-size:12px;color:#405f49;min-height:30px}
+ .wb2-lock{padding:6px 12px;border-radius:6px;background:#ffffffbd;border:1px solid #dce4d7}
+ .wb2-card-actions{flex-wrap:wrap;gap:4px}
+ .wb2-card-actions button{padding:4px 6px}
+ .wb2-card-actions button:hover,.wb2-lock:hover,.wb2-canvas-head button:hover,.wb2-pane-head button:hover{background:#dfebdc}
+ .wb2-day-reason,.wb2-time,.wb2-leg,.wb2-card-copy small,.wb2-map-note{font-size:12px;color:#53694f}
+ .wb2-timeline:not([hidden]){display:flex;align-items:center;gap:16px;padding:9px 16px;background:#fafbf6ed;border-top:1px solid #dce3d7}
+ .wb2-timeline button{border:0;background:none;color:#345e49;font-size:13px;padding:6px 8px}
+ .wb2-timeline button:disabled{opacity:.45;cursor:default}
+ .wb2-track{flex:1;min-width:0;overflow-x:auto;scrollbar-color:#75917d #e5ebdf}
+ .wb2-track>div{height:1px}
+ .wb2-track::-webkit-scrollbar{height:8px}
+ .wb2-track::-webkit-scrollbar-thumb{background:#78937e;border-radius:4px}
+ .wb2-track::-webkit-scrollbar-track{background:#e5ebdf;border-radius:4px}
+ .wb2-position{color:#526c55;font-size:12px;font-variant-numeric:tabular-nums}
+ .wb2-canvas{container-type:inline-size}
+ @container(max-width:760px){.wb2-canvas-head>span{display:none}.wb2-canvas-controls{width:100%;justify-content:space-between;flex-wrap:wrap}}
+}
+@media(max-width:950px){.wb2-timeline,.wb2-divider,.wb2-map-panel .wb2-pane-head button:first-of-type{display:none}}
