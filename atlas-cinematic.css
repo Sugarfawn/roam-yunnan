@@ -77,3 +77,28 @@ body.explore-page.cinematic-atlas{--atlas-gutter:clamp(24px,4.2vw,80px);--ink:#f
 @media(max-width:1000px){.cinematic-atlas .destination-panel{flex-basis:37%;width:37%;margin-right:0}.cinematic-atlas .explore-layout{gap:35px}.cinematic-atlas .destination-copy h2{font-size:33px;letter-spacing:1.4px}.cinematic-atlas #selected-introduction{font-size:12px}.cinematic-atlas .map-panel-top>span:last-of-type{display:none}}
 @media(max-width:650px){.cinematic-atlas .route-header{height:64px}.cinematic-atlas .route-header nav{gap:18px}.cinematic-atlas .route-header nav a,.cinematic-atlas .route-header nav button{font-size:10px;letter-spacing:.5px}.cinematic-atlas .explore-main{padding:13px 0 11px;gap:13px;grid-template-rows:auto minmax(0,1fr) auto}.cinematic-atlas .explore-heading h1{font-size:25px;letter-spacing:.4px}.cinematic-atlas .eyebrow{font-size:8px;letter-spacing:2.5px;margin-bottom:4px}.cinematic-atlas .explore-layout{flex-direction:column;gap:17px;align-items:stretch}.cinematic-atlas .map-panel{flex:1 1 auto;width:100%;max-width:none;max-height:none;min-height:0}.cinematic-atlas .map-panel-top{padding:9px 13px;font-size:9px}.cinematic-atlas .map-panel-bottom{padding:8px 13px;font-size:9px}.cinematic-atlas .map-panel-bottom strong{font-size:10px}.cinematic-atlas .map-panel-bottom button{font-size:8px}.cinematic-atlas .map-disclaimer{padding:0 13px 8px;font-size:8px;min-height:22px}.cinematic-atlas .map-compass{right:12px;font-size:7px}.cinematic-atlas .prefecture-label{display:none}.cinematic-atlas .prefecture-label.is-selected{display:block;font-size:20px}.cinematic-atlas .destination-panel{flex:0 0 auto;width:100%;max-width:none;margin:0}.cinematic-atlas .destination-copy .atlas-category{display:none}.cinematic-atlas .destination-meta{margin:0 0 6px;font-size:9px}.cinematic-atlas .destination-meta b{font-size:16px}.cinematic-atlas .destination-copy h2{font-size:28px;margin:0 0 8px;letter-spacing:1px}.cinematic-atlas .destination-copy .atlas-destination-english{display:none}.cinematic-atlas #selected-introduction{font-size:11px;line-height:1.9;letter-spacing:.2px}.cinematic-atlas .explore-place{margin-top:7px;padding:9px 0;font-size:11px;max-width:180px}.cinematic-atlas .atlas-footer{font-size:8px;letter-spacing:.4px}.cinematic-atlas .atlas-footer>a{font-size:8px}}
 @media(prefers-reduced-motion:reduce){.cinematic-atlas *{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+
+.atlas-finder,.atlas-switch{display:none}
+@media(min-width:951px){
+ .cinematic-atlas .explore-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;position:relative;z-index:5}
+ .atlas-finder,.atlas-shortcuts{display:flex;gap:18px;align-items:center}
+ .atlas-shortcuts{gap:6px}
+ .atlas-shortcuts button,.atlas-switch button{font-size:13px;color:#fffbea;background:transparent;padding:9px 10px;border:1px solid transparent;border-radius:20px;white-space:nowrap;cursor:pointer}
+ .atlas-shortcuts button:hover,.atlas-shortcuts [aria-pressed=true]{background:#f5e7bd25;border-color:#e5cf926b;color:#ffe5a9}
+ .atlas-lookup{position:relative}
+ #atlas-query{box-sizing:border-box;width:clamp(205px,18vw,300px);border:1px solid #fcf3d866;border-radius:24px;background:#122e2b80;color:#fffbea;padding:11px 16px;font:inherit;font-size:14px}
+ #atlas-query::placeholder{color:#f3f0dfd4}
+ #atlas-query:focus-visible{outline:2px solid #d8b47b;outline-offset:2px}
+ #atlas-options{position:absolute;top:calc(100% + 9px);right:0;width:max(100%,280px);max-height:min(53vh,390px);overflow:auto;padding:7px;scrollbar-width:thin;background:#faf8ee;color:#354f43;border-radius:12px;box-shadow:0 14px 42px #06191444;font-size:14px}
+ #atlas-options [role=option]{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:12px;cursor:pointer;border-radius:7px}
+ #atlas-options small{color:#65725c;font-size:12px}
+ #atlas-options [aria-selected=true],#atlas-options [role=option]:hover{background:#e4ebdd}
+ .cinematic-atlas .prefecture-label{fill:#fcf6df;font-size:21px;stroke:#233c32a8;stroke-width:3px;stroke-linejoin:round}
+ .cinematic-atlas .prefecture-label.is-selected,.cinematic-atlas .prefecture-label.is-hovered{fill:#ffe6a6;font-size:26px;font-weight:600}
+ .cinematic-atlas .atlas-background:after{background:linear-gradient(90deg,#091d1b66,transparent 42%,#0a211d66 65%,#091c1977),linear-gradient(180deg,#071a1a7d,transparent 40%,#081c1955)}
+ .cinematic-atlas .destination-copy{color:#fffaed;text-shadow:0 2px 10px #071c1980}
+ .atlas-switch:not(:empty){display:block;margin-top:12px}
+ .atlas-switch button{color:#ffedbe;padding:5px 0}
+ .atlas-switch button:hover{text-decoration:underline}
+}
+@media(min-width:951px) and (max-width:1150px){.atlas-finder{gap:9px}.atlas-shortcuts{gap:0}.atlas-shortcuts button{padding:8px 6px;font-size:12px}}

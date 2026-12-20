@@ -13,13 +13,21 @@
   <div class="atlas-background" aria-hidden="true"><img id="selected-image" src="/assets/selected/meili-background.webp" alt="" fetchpriority="high"></div>
   <header class="route-header" id="site-header"></header>
   <main class="explore-main">
-    <div class="explore-heading"><div><p class="eyebrow"><i></i> EXPLORE YUNNAN</p><h1>循着山海，<em>漫游云南</em><span>。</span></h1></div></div>
+    <div class="explore-heading"><div><p class="eyebrow"><i></i> EXPLORE YUNNAN</p><h1>循着山海，<em>漫游云南</em><span>。</span></h1></div>
+      <div class="atlas-finder">
+        <div class="atlas-shortcuts" aria-label="常用目的地"></div>
+        <div class="atlas-lookup">
+          <input id="atlas-query" type="search" autocomplete="off" placeholder="搜索城市、州或风景" aria-label="搜索云南目的地" role="combobox" aria-controls="atlas-options" aria-autocomplete="list" aria-expanded="false">
+          <div id="atlas-options" role="listbox" aria-label="目的地列表" hidden></div>
+        </div>
+      </div>
+    </div>
     <div class="explore-layout">
       <section class="map-panel" aria-label="云南省交互地图">
         <div class="map-panel-top"><span><i></i> 云南 · 山海之间</span><span>点击州、市选择目的地</span><button type="button" id="retry-region-boundaries" hidden>重试分区边界</button></div>
         <div class="map-stage" id="map-stage">
           <div class="map-loader" id="map-status" role="status">正在展开云南的轮廓…</div>
-          <svg id="province-map" viewBox="0 0 900 760" role="group" aria-labelledby="map-title map-description"><title id="map-title">云南州、市边界与旅行目的地</title><desc id="map-description">真实云南省界和州、市行政区边界，以及按经纬度投影的旅行标记。点击地区或编号，与右侧风景介绍联动。</desc></svg>
+          <svg id="province-map" viewBox="0 0 900 760" role="group" aria-labelledby="map-title map-description"><title id="map-title">云南州、市边界与旅行目的地</title><desc id="map-description">选择云南地图上的州、市，查看风景介绍。也可以在地图上方搜索目的地。</desc></svg>
           <div class="map-compass" aria-hidden="true"><span>N</span><svg viewBox="0 0 30 60"><path d="M15 4 7 35l8-5 8 5z"/><path d="M15 4v49"/></svg></div>
         </div>
         <div class="map-panel-bottom"><span><i></i> <strong id="map-selected-name">梅里雪山</strong></span><button type="button" id="map-source-button">边界与地点来源 ↗</button></div>

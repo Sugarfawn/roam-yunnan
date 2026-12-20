@@ -8,7 +8,60 @@
   const labelWidth=text=>Math.max(84,text.length*13+26);
   const regionPlaces=code=>items.filter(place=>place.prefectureAdcode===Number(code));
   function announce(message){$('#atlas-message').textContent=message;}
+  const finder=$('.atlas-lookup'),query=$('#atlas-query'),options=$('#atlas-options');
+  const shortcuts=$('.atlas-shortcuts');
+  let matches=[],cursor=0;
+  for(const id of ['kunming','erhai','yulong','shangri','banna']){
+    const place=get(id),b=document.createElement('button');
+    b.type='button';b.textContent=place.city;b.dataset.destination=id;
+    b.addEventListener('click',()=>select(id));shortcuts.append(b);
+  }
+  function closeList(){
+    options.hidden=true;query.setAttribute('aria-expanded','false');
+    query.removeAttribute('aria-activedescendant');
+  }
+  function mark(index){
+    if(!matches.length)return;
+    cursor=(index+matches.length)%matches.length;
+    for(const [i,row] of [...options.children].entries())row.setAttribute('aria-selected',String(i===cursor));
+    const active=options.children[cursor];
+    query.setAttribute('aria-activedescendant',active.id);active.scrollIntoView({block:'nearest'});
+  }
+  function accept(index){
+    const place=matches[index];if(!place)return;
+    query.value='';closeList();select(place.id);
+  }
+  function lookup(){
+    const term=query.value.toLowerCase().trim().replace(/市$|自治州$/,'');
+    matches=items.filter(p=>[p.city,p.shortName,p.region,p.english,regionSettings.get(p.prefectureAdcode)?.shortName,...(p.highlights||[])]
+      .some(name=>name&&name.toLowerCase().includes(term)));
+    options.replaceChildren();
+    matches.forEach((p,i)=>{
+      const row=document.createElement('div'),detail=document.createElement('small');
+      row.setAttribute('role','option');row.id='dest-'+p.id;
+      row.textContent=p.city;detail.textContent=p.city===p.shortName?p.category:p.shortName;
+      row.append(detail);
+      row.addEventListener('mousedown',e=>e.preventDefault());
+      row.addEventListener('click',()=>accept(i));
+      options.append(row);
+    });
+    if(!matches.length){options.textContent='未找到目的地，试试城市或州名。';query.removeAttribute('aria-activedescendant');}
+    options.hidden=false;query.setAttribute('aria-expanded','true');mark(0);
+  }
+  query.addEventListener('input',lookup);query.addEventListener('focus',lookup);
+  query.addEventListener('click',()=>{if(options.hidden)lookup();});
+  query.addEventListener('keydown',e=>{
+    if(e.isComposing)return;
+    if(e.key==='Escape'){e.preventDefault();closeList();}
+    if(e.key==='Enter'&&!options.hidden){e.preventDefault();accept(cursor);}
+    if(['ArrowDown','ArrowUp'].includes(e.key)){
+      e.preventDefault();if(options.hidden)lookup();else mark(cursor+(e.key==='ArrowDown'?1:-1));
+    }
+  });
+  finder.addEventListener('focusout',e=>{if(!finder.contains(e.relatedTarget))closeList();});
+  document.addEventListener('pointerdown',e=>{if(!finder.contains(e.target))closeList();});
   function syncSelection(){
+    for(const b of shortcuts.children)b.setAttribute('aria-pressed',String(b.dataset.destination===selected.id));
     svg.querySelectorAll('[data-place]').forEach(node=>{const active=node.dataset.place===selected.id;node.classList.toggle('is-active',active);node.setAttribute('aria-pressed',String(active));});
     svg.querySelectorAll('.atlas-region').forEach(node=>{const active=Number(node.dataset.adcode)===selected.prefectureAdcode;node.classList.toggle('is-selected',active);node.setAttribute('aria-pressed',String(active));});
     svg.querySelectorAll('.prefecture-label').forEach(node=>node.classList.toggle('is-selected',Number(node.dataset.adcode)===selected.prefectureAdcode));
@@ -22,6 +75,15 @@
     if(place.hasPhoto){image.src='/'+place.background;image.alt='';image.style.objectPosition=place.position||'50% 50%';credit.hidden=false;$('#selected-author').textContent=place.author;credit.href=place.source;}
     else credit.hidden=true;
     $('#selected-category').textContent=place.category;
+    const variants=regionPlaces(place.prefectureAdcode);
+    let switcher=$('.atlas-switch');
+    if(!switcher){switcher=document.createElement('div');switcher.className='atlas-switch';$('#selected-introduction').after(switcher);}
+    switcher.replaceChildren();
+    if(variants.length>1)for(const other of variants){
+      if(other===place)continue;
+      const b=document.createElement('button');b.type='button';b.textContent='同在迪庆 · '+other.city+' '+other.shortName+' →';
+      b.addEventListener('click',()=>select(other.id));switcher.append(b);
+    }
     $('#selected-region').textContent=place.region;
     $('#selected-name').textContent=place.shortName;$('#selected-english').textContent=place.english;$('#selected-introduction').textContent=place.introduction;
     let tags=$('#selected-highlights');if(!tags){tags=document.createElement('div');tags.id='selected-highlights';tags.className='atlas-region-highlights';$('#selected-introduction').after(tags);}
@@ -33,10 +95,12 @@
   async function select(id,updateUrl=true){
     const place=get(id);if(!place)return;selected=place;const version=++renderVersion;syncSelection();
     if(updateUrl){const url=new URL(location.href);url.searchParams.set('place',place.id);history.replaceState(null,'',url);}
-    const backdrop=$('.atlas-background'),feature=$('#destination-feature');backdrop.classList.add('is-changing');feature.classList.add('is-changing');
-    if(place.hasPhoto){const preload=new Image();preload.src='/'+place.background;try{await preload.decode();}catch{announce('摄影资源暂时未能加载，请刷新重试。');}}
-    if(!reduce.matches)await new Promise(resolve=>setTimeout(resolve,120));if(version!==renderVersion)return;
-    updatePanel(place);backdrop.classList.remove('is-changing');feature.classList.remove('is-changing');
+    const backdrop=$('.atlas-background');
+    updatePanel(place);
+    backdrop.classList.add('is-changing');
+    if(place.hasPhoto){try{await $('#selected-image').decode();}catch{if(version===renderVersion)announce('摄影资源暂时未能加载，请刷新重试。');}}
+    if(version!==renderVersion)return;
+    backdrop.classList.remove('is-changing');
   }
   function chooseRegion(code){
     const places=regionPlaces(code),name=regionNames.get(Number(code))||'此地区';
@@ -59,7 +123,10 @@
         const region=element('path',{class:'atlas-region has-destinations','data-adcode':code,d:geometry.path(feature.geometry),'fill-rule':'evenodd',role:'button',tabindex:'0','aria-label':'选择'+name+'作为旅行目的地','aria-pressed':'false'});
         region.append(element('title',{},name));region.addEventListener('click',()=>chooseRegion(code));
         region.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();chooseRegion(code);}});
-        const hover=()=>announce(name+' · 点击选择并继续规划');
+        const highlight=on=>svg.querySelector('.prefecture-label[data-adcode="'+code+'"]')?.classList.toggle('is-hovered',on);
+        const hover=()=>{highlight(true);announce(name+' · 点击选择并继续规划');};
+        region.addEventListener('mouseleave',()=>highlight(false));
+        region.addEventListener('blur',()=>highlight(false));
         region.addEventListener('mouseenter',hover);region.addEventListener('focus',hover);layer.append(region);
         const coordinate=feature.properties.centroid||feature.properties.center;
         if(Array.isArray(coordinate)){
@@ -98,7 +165,7 @@
       let regions=result[1].status==='fulfilled'?result[1].value:null;
       if(!Array.isArray(regions?.features)||!regions.features.length||regions.features.some(feature=>!String(feature.properties?.adcode).startsWith('53')))regions=null;
       renderMap(province,regions);status.hidden=true;
-      if(!regions){$('#retry-region-boundaries').hidden=false;announce('州、市边界暂未加载，仍可选择五处风景。');}
+      if(!regions){$('#retry-region-boundaries').hidden=false;announce('州、市边界暂未加载，可通过搜索选择目的地。');}
     }catch{status.textContent='地图暂未加载。';const retry=document.createElement('button');retry.type='button';retry.textContent='重试';retry.addEventListener('click',loadMap);status.append(retry);}
   }
   $('#retry-region-boundaries').addEventListener('click',loadMap);$('#map-source-button').addEventListener('click',()=>$('#open-sources').click());
