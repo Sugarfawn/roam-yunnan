@@ -1,0 +1,76 @@
+/* Offline regression for preview-only changes, missing roads and undo. */
+const { chromium } = require('playwright');
+const assert = require('node:assert/strict');
+const { createServer } = require('../server.cjs');
+(async () => {
+  const server = createServer();
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const base = 'http://127.0.0.1:' + server.address().port;
+  const browser = await chromium.launch({executablePath:process.env.PLAYWRIGHT_EXECUTABLE_PATH});
+  try {
+    const p = await browser.newPage({viewport:{width:1366,height:768}});
+    p.setDefaultTimeout(5000);
+    const errors=[];
+    p.on('pageerror', err => errors.push(err.message));
+    await p.route('**/*', r => new URL(r.request().url()).origin===base ? r.continue() : r.abort());
+    await p.route('**/map-config.local.js*',r=>r.fulfill({body:'window.RoamMapConfig={}',contentType:'text/javascript'}));
+    await p.route('**/api/ai/chat',r=>r.fulfill({status:503,json:{error:'offline'}}));
+    await p.goto(base+'/explore/yunnan/planner/?place=erhai&view=edit');
+    await p.click('[data-mode=manual]');
+    await p.click('#create-journey');
+    await p.locator('.wb2-day').first().waitFor();
+    const state=()=>p.evaluate(()=>window.RoamJourneyController.context().plan);
+    const seed=async (shortDay=false)=>p.evaluate(shortDay=>{
+      const c=window.RoamJourneyController,q=structuredClone(c.context().plan);
+      const d=q.days[0];
+      d.stops=['dali-old-city','dali-wuhua','dali-three-pagodas'];
+      d.entryOrder=[...d.stops];d.timings={'dali-old-city':{note:'保留手写备注'}};
+      q.settings.selected=[...d.stops];q.settings.mustVisit=['dali-old-city'];
+      q.settings.arrivalTime=shortDay?'13:00':'12:00';
+      q.settings.arrivalWindow=shortDay?'half':'full';
+      q.lockedDays=[2];q.userEdited=d.userEdited=true;
+      c.update(q,'测试行程');
+    },shortDay);
+    await seed();
+    const first=await state(),before=first.days.map(d=>d.stops);
+    await p.click('.wb2-review');
+    assert.match(await p.innerText('.review-lead'),/超出/);
+    const choices=p.locator('.review-option');
+    const titles=await choices.allTextContents();
+    assert.ok(titles.length>=2);
+    assert.ok(titles.every(t=>!t.includes('古城')&&!t.includes('第 2 天')));
+    await choices.first().click();
+    await p.locator('.review-pair').first().waitFor();
+    assert.match(await p.innerText('.review-preview'),/待核实/);
+    assert.equal(await p.locator('.review-apply').isEnabled(),true);
+    await p.click('.review-ask');
+    await p.waitForFunction(()=>document.querySelector('.review-ai').textContent.includes('暂时不可用'));
+    assert.deepEqual((await state()).days.map(d=>d.stops),before);
+    await choices.last().click();
+    await p.locator('.review-pair').first().waitFor();
+    assert.equal(await p.locator('.review-pair').count(),1);
+    await p.click('.review-keep');
+    assert.deepEqual((await state()).days.map(d=>d.stops),before);
+    await p.click('.wb2-review');
+    await choices.first().click();
+    await p.click('.review-apply');
+    const after=await state();
+    assert.deepEqual(after.days[2].stops,['dali-three-pagodas']);
+    assert.deepEqual(after.days[1].stops,[]);
+    assert.equal(after.days[0].timings['dali-old-city'].note,'保留手写备注');
+    assert.ok(after.days[0].stops.includes('dali-old-city'));
+    await p.click('#wb-undo');
+    assert.deepEqual((await state()).days.map(d=>d.stops),before);
+    await seed(true);
+    await p.click('.wb2-review');
+    assert.match(await choices.first().innerText(),/五华楼、崇圣寺/);
+    await choices.last().click();
+    await p.click('.review-apply');
+    assert.equal((await state()).unassigned.length,2);
+    assert.deepEqual(errors,[]);
+    console.log('PASS: risk checks, switch preview, AI offline, protected stops, lock, notes, keep, move, undo and paired deferral');
+  } finally {
+    await browser.close();
+    server.close();
+  }
+})().catch(err=>{console.error(err);process.exitCode=1;});
