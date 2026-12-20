@@ -122,43 +122,136 @@
   const waitVisual=make('div','generation-orbit');waitVisual.setAttribute('aria-hidden','true');
   const waitKicker=make('p','step-kicker','04 / YOUR JOURNEY IS TAKING SHAPE'),waitTitle=make('h2','','正在安排，你的云南之旅');waitTitle.id='wizard-generation-title';
   const waitCopy=make('p','generation-description','DeepSeek 正在结合你选的地点与旅行偏好编排。生成后还会核验道路交通。');
-  const progress=$('#ai-generation-progress'),dismissWait=make('button','wizard-dismiss','返回调整');dismissWait.id='dismiss-generation';dismissWait.type='button';dismissWait.hidden=true;dismissWait.addEventListener('click',()=>endGeneration());
+  const progress=$('#ai-generation-progress'),dismissWait=make('button','wizard-dismiss','返回调整');dismissWait.id='dismiss-generation';dismissWait.type='button';dismissWait.hidden=true;dismissWait.addEventListener('click',dismiss);
   const waitInfo=make('section','generation-info'),summary=make('strong'),elapsed=make('span','generation-elapsed');
   const chosen=make('div','generation-places'),infoLine=make('div','generation-summary');
   infoLine.append(summary,elapsed);waitInfo.append(infoLine,chosen);
   waitDialog.append(waitKicker,waitVisual,waitTitle,waitCopy,waitInfo,progress,dismissWait);document.body.append(waitDialog);
-  let clock=0;
+  const steps=make('ol','generation-steps'),track=make('div','generation-clock');
+  steps.setAttribute('aria-label','行程生成进度');
+  for(const label of ['地点与偏好','AI 编排','路线校验'])steps.append(make('li','',label));
+  waitCopy.after(steps);infoLine.after(track);
+  waitTitle.setAttribute('aria-live','polite');
+  const reference=make('details','generation-reference'),toggle=make('summary'),routeList=make('div','generation-days');
+  const copyButton=make('button','generation-copy','另存为手动行程'),referenceNote=make('p');
+  copyButton.type='button';
+  reference.append(toggle,routeList,referenceNote,copyButton);waitInfo.after(reference);
+  let clock=0,referencePlan=null;
   function stopClock(){clearInterval(clock);clock=0;}
-  waitDialog.addEventListener('close',stopClock);
-  waitDialog.addEventListener('cancel',event=>{event.preventDefault();if(waitDialog.dataset.state==='loading')$('#cancel-ai-generation').click();else endGeneration();});
-  function beginGeneration(settings){
+  function dismiss(){
+    endGeneration();
+    if(document.body.dataset.plannerView==='result')window.RoamJourneyController.ensureTraffic();
+  }
+  waitDialog.addEventListener('close',()=>{if(!waitDialog.open)stopClock();});
+  waitDialog.addEventListener('cancel',event=>{event.preventDefault();if(waitDialog.dataset.state==='loading')$('#cancel-ai-generation').click();else dismiss();});
+
+  function preview(settings){
+    referencePlan=null;reference.hidden=true;reference.open=false;routeList.replaceChildren();
+    if(innerWidth<951)return;
+    // Work on a separate template. Keep only selected stops and preserve hotel/meal slots.
+    const R=window.RoamRules,places=window.RoamTraffic;
+    const draft=R.generate({...settings,planningMode:'manual'});
+    draft.planningMode='manual';
+    for(const d of draft.days){
+      d.stops=d.stops.filter(id=>settings.selected.includes(id));
+      delete d.traffic;
+    }
+    const checked=R.validatePlan(draft);
+    if(!checked?.validation.valid)return;
+    for(const d of checked.days){
+      const row=make('div'),names=places.entries(d,checked.settings).map(e=>e.name);
+      row.append(make('strong','','第 '+d.dayNumber+' 天'),make('span','',names.join(' → ')||(d.type==='transfer'?'跨地区转场，班次待确认':'自由安排')));
+      routeList.append(row);
+    }
+    if(checked.unassigned.length){
+      const row=make('div');
+      row.append(make('strong','','待安排'),make('span','',checked.unassigned.map(id=>window.RoamAttractions.get(id).name).join('、')));
+      routeList.append(row);
+    }
+    referencePlan=checked;
+    reference.hidden=false;copyButton.hidden=true;copyButton.disabled=false;
+    toggle.textContent='先看本地参考路线';
+    referenceNote.textContent='查看时 AI 会继续生成。取消后可另存这份模板路线，交通仍待核实。';
+  }
+  copyButton.addEventListener('click',()=>{
+    if(!referencePlan||waitDialog.dataset.state!=='error'||copyButton.disabled)return;
+    const library=window.RoamTripLibrary,controller=window.RoamJourneyController;
+    const source=controller.context().trip,settings=referencePlan.settings,id=library.id();
+    const title=(source?.title||window.RoamDestinations.get(settings.area)?.city||'云南旅行').slice(0,60)+' · 参考路线';
+    const copy={...referencePlan,tripId:id,title,createdAt:new Date().toISOString()};
+    copyButton.disabled=true;
+    if(!library.save({id,title,mode:'manual',startDate:settings.startDate,settings,plan:copy})){
+      copyButton.disabled=false;
+      referenceNote.textContent='浏览器未能保存副本，请检查可用空间。原行程未改动。';return;
+    }
+    endGeneration();controller.open(id);controller.notify('已另存参考路线，可在工作台继续调整。');
+  });
+  function generationStage(stage){
+    const checking=stage==='checking';
+    waitDialog.dataset.stage=stage;
+    waitTitle.textContent=checking?'正在核对返回的路线':'正在编排你的行程';
+    waitCopy.textContent=checking?'正在核对景点、行程日期和固定地点。':'已提交旅行偏好，正在等待 DeepSeek 返回方案。';
+    for(const [i,item] of [...steps.children].entries()){
+      const current=checking?2:1;
+      item.className=i<current?'complete':i===current?'current':'';
+      if(i===current)item.setAttribute('aria-current','step');else item.removeAttribute('aria-current');
+    }
+    // Allow a paint before validation. Never wait for a frame in a background tab.
+    if(checking&&!document.hidden)return new Promise(resolve=>{
+      const fallback=setTimeout(resolve,80);
+      requestAnimationFrame(()=>{clearTimeout(fallback);setTimeout(resolve,0);});
+    });
+  }
+  function beginGeneration(settings,limitMs){
     stopClock();
     const started=performance.now();
     const places=[...settings.selected.map(id=>window.RoamAttractions.get(id)?.name),...settings.personalPlaces.map(p=>p.name)].filter(Boolean);
-    const city=window.RoamDestinations.get(settings.area)?.city||'云南';
-    waitDialog.dataset.state='loading';
-    waitTitle.textContent='正在编排你的行程';
-    waitCopy.textContent='已提交旅行偏好，正在等待 DeepSeek 返回方案。';
-    summary.textContent=city+' · '+settings.days+' 天 · 已选 '+places.length+' 处';
+    const cities=settings.areas.map(id=>window.RoamDestinations.get(id)?.city).filter(Boolean);
+    waitDialog.dataset.state='loading';waitDialog.removeAttribute('data-reason');
+    generationStage('waiting');
+    waitKicker.textContent='04 / 生成行程';
+    summary.textContent=(cities.join(' · ')||'云南')+' · '+settings.days+' 天 · 已选 '+places.length+' 处';
     chosen.replaceChildren(...places.map(name=>make('span','',name)));
-    chosen.scrollTop=0;
+    try{preview(settings);}catch{reference.hidden=true;referencePlan=null;}
+    track.textContent='本次最多等待 '+Math.ceil(limitMs/1000)+' 秒';
     function tick(){
       const seconds=Math.floor((performance.now()-started)/1000);
       elapsed.textContent='已等待 '+seconds+' 秒';
-      if(seconds>=20)waitCopy.textContent='仍在等待路线结果。可以取消并返回调整，已选地点会保留。';
+      if(waitDialog.dataset.stage!=='waiting')return;
+      if(seconds>=60)waitCopy.textContent='还没收到完整方案。你可以继续等待，也可以取消后重试。';
+      else if(seconds>=20)waitCopy.textContent='仍在等待方案。取消后会保留已选地点和偏好。';
     }
     tick();clock=setInterval(tick,1000);
     dismissWait.hidden=true;progress.hidden=false;
     if(!waitDialog.open)waitDialog.showModal();
+    $('#cancel-ai-generation').focus({preventScroll:true});
+    waitDialog.scrollTop=0;chosen.scrollTop=0;
     buttons[3].classList.add('is-current');
   }
-  function generationFailed(cancelled){
+  function generationFailed(reason){
     stopClock();waitDialog.dataset.state='error';
-    waitTitle.textContent=cancelled?'已取消本次生成':'这次安排还未完成';
-    waitCopy.textContent='地点与偏好已保留，可以重试或返回调整。';
+    const msg=$('#ai-generation-message'),retry=$('#retry-ai-generation');
+    const titles={user:'已取消本次生成',timeout:'等待行程超时',NETWORK:'暂时连不上规划服务',
+      BUSY:'规划服务正忙',INPUT_INVALID:'请调整旅行安排',KEY_NOT_CONFIGURED:'AI 服务尚未配置',
+      BAD_RESPONSE:'未收到完整的行程',INVALID_PLAN:'路线未通过校验',PROVIDER_ERROR:'AI 服务暂不可用'};
+    if(reason==='AI_RESULT_REJECTED'&&msg.textContent.includes('超时'))reason='timeout';
+    waitDialog.dataset.reason=reason;
+    waitTitle.textContent=titles[reason]||'这次安排还未完成';
+    waitCopy.textContent='已保留本次地点和偏好，原行程未改动。';
+    track.textContent='';
+    if(reason==='user')msg.textContent='已取消请求。重新生成时，无需再填写偏好。';
+    if(reason==='timeout')msg.textContent=reference.hidden?'服务未能及时返回方案，请稍后重试。':'服务未能及时返回方案。可以稍后重试，或先查看本地参考路线。';
+    if(reason==='INPUT_INVALID')retry.hidden=true;
+    retry.textContent=reason==='user'?'重新生成':'按原偏好重试';
+    dismissWait.textContent=document.body.dataset.plannerView==='result'?'回到原行程':'返回调整';
     dismissWait.hidden=false;
+    toggle.textContent='查看并另存本地参考路线';
+    referenceNote.textContent='按本地模板排列，交通尚未核实。副本可以编辑，不会替换原行程。';
+    copyButton.hidden=false;
+    waitDialog.scrollTop=0;
+    (retry.hidden?dismissWait:retry).focus({preventScroll:true});
   }
-  function endGeneration(){stopClock();waitDialog.close();buttons[3].classList.remove('is-current');}
+  function endGeneration(){stopClock();referencePlan=null;progress.hidden=true;waitDialog.close();buttons[3].classList.remove('is-current');}
   function restoreStep(state){
     if(!state?.plannerStep||document.body.dataset.plannerView!=='edit')return false;
     const qs=new URLSearchParams(location.search);
@@ -168,6 +261,6 @@
     window.RoamJourneyController.saveStep();
     return true;
   }
-  window.RoamPlannerUI=Object.freeze({showStep,restoreStep,update,showPlaceMode,beginGeneration,generationFailed,endGeneration});
+  window.RoamPlannerUI=Object.freeze({showStep,restoreStep,update,showPlaceMode,beginGeneration,generationStage,generationFailed,endGeneration});
   const initialStep=Number(new URLSearchParams(location.search).get('step'));showStep([1,2,3].includes(initialStep)&&!next.disabled?initialStep:1);showPlaceMode('recommend');
 })();

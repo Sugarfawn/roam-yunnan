@@ -3,7 +3,7 @@
   const D=window.RoamDestinations,A=window.RoamAttractions,R=window.RoamRules,T=window.RoamTravelTemplates,S=window.RoamTravelStore;
   const $=selector=>document.querySelector(selector),$$=selector=>[...document.querySelectorAll(selector)];
   const query=new URLSearchParams(location.search),requested=query.get('place');
-  let area=D.get(requested)?requested:S.lastArea(),plan=null,settings=S.draft(area),toastTimer=0,generationController=null,lastGenerationInput=null,activeTrip=null,trafficController=null,trafficRun=0,trafficCompleted=0,trafficTotal=0;
+  let area=D.get(requested)?requested:S.lastArea(),plan=null,settings=S.draft(area),toastTimer=0,generationController=null,clarifying=false,lastGenerationInput=null,activeTrip=null,trafficController=null,trafficRun=0,trafficCompleted=0,trafficTotal=0;
   const make=(tag,className,text)=>{const node=document.createElement(tag);if(className)node.className=className;if(text!==undefined)node.textContent=text;return node;};
   function notify(text){const el=$('#travel-notice');el.hidden=false;el.textContent=text;}
   function toast(text){const el=$('#travel-toast');el.textContent=text;el.classList.add('visible');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('visible'),2500);}
@@ -17,9 +17,9 @@
   }
   function checkStorage(ok){if(!ok)notify('本地存储不可用：当前可继续使用，但刷新后无法恢复。');return ok;}
   function readForm(){
-    settings.aiProfile={...settings.aiProfile,party:$('#profile-party')?.value||settings.aiProfile?.party||'',mobility:$('#profile-mobility')?.value||settings.aiProfile?.mobility||'regular'};
+    const aiProfile={...settings.aiProfile,party:$('#profile-party')?.value??settings.aiProfile?.party??'',mobility:$('#profile-mobility')?.value??settings.aiProfile?.mobility??'regular'};
     const additional=$$('input[name=additional-area]:checked').map(x=>x.value);
-    return R.normalize({...settings,area:$('#plan-area').value,areas:additional,days:$('input[name=days]:checked')?.value,pace:$('input[name=pace]:checked')?.value,transport:$('input[name=transport]:checked')?.value,preferences:$$('input[name=preference]:checked').map(x=>x.value),selected:$$('input[name=spot]:checked').map(x=>x.value),mustVisit:$$('input[name=must]:checked').map(x=>x.value),startLocation:$('#start-location').value,endLocation:$('#end-location').value,sameEndAsStart:$('#same-end').checked,arrivalWindow:$('#arrival-window').value,departureWindow:$('#departure-window').value,arrivalTime:$('#arrival-time').value,departureTime:$('#departure-time').value,personalPlaces:settings.personalPlaces,legModes:settings.legModes,poiBindings:settings.poiBindings,aiRequest:$('#ai-expectation').value});
+    return R.normalize({...settings,aiProfile,area:$('#plan-area').value,areas:additional,days:$('input[name=days]:checked')?.value,pace:$('input[name=pace]:checked')?.value,transport:$('input[name=transport]:checked')?.value,preferences:$$('input[name=preference]:checked').map(x=>x.value),selected:$$('input[name=spot]:checked').map(x=>x.value),mustVisit:$$('input[name=must]:checked').map(x=>x.value),startLocation:$('#start-location').value,endLocation:$('#end-location').value,sameEndAsStart:$('#same-end').checked,arrivalWindow:$('#arrival-window').value,departureWindow:$('#departure-window').value,arrivalTime:$('#arrival-time').value,departureTime:$('#departure-time').value,personalPlaces:settings.personalPlaces,legModes:settings.legModes,poiBindings:settings.poiBindings,aiRequest:$('#ai-expectation').value});
   }
   function counts(){const selected=$$('input[name=spot]:checked').length,must=$$('input[name=must]:checked').length;$('#choice-count').textContent=`已选 ${selected} 个 · 必去 ${must} 个`;}
   function updateLinks(){const place=D.get(settings.area),guide=$('#planner-back-guide');$('#planner-back-map').href=place.mapUrl;$('#result-return-map').href=place.mapUrl;guide.href=place.detailUrl;guide.hidden=!place.hasCatalogue;const nav=$('#site-header .planner-entry');if(nav)nav.href=place.mapUrl;$('#planner-region-name').textContent=place.shortName;const photo=$('#planner-region-photo');photo.hidden=!place.hasPhoto;if(place.hasPhoto){photo.src='/'+place.background;photo.alt=place.author+' 摄影：'+place.place;photo.style.objectPosition=place.position;}document.title=place.shortName+' · 我的旅行计划 · ROAM YUNNAN';}
@@ -48,12 +48,20 @@
     }
     counts();
   }
+  function reflectPreferences(s){
+    if($('#profile-party'))$('#profile-party').value=s.aiProfile?.party||'';
+    if($('#profile-mobility'))$('#profile-mobility').value=s.aiProfile?.mobility||'regular';
+    $('#arrival-window').value=s.arrivalWindow;
+    $('#arrival-time').value=s.arrivalTime||'';
+    $$('input[name=pace]').forEach(x=>x.checked=x.value===s.pace);
+  }
   function renderForm(){
+    reflectPreferences(settings);
     $('#ai-expectation').value=settings.aiRequest||'';
     $('#plan-area').value=settings.area;renderRegionSwitches();fillOrigins('#start-location',settings.area,settings.startLocation);fillOrigins('#end-location',settings.area,settings.endLocation);
     $('#same-end').checked=settings.sameEndAsStart;$('#end-location').disabled=settings.sameEndAsStart;
-    $('#arrival-window').value=settings.arrivalWindow;$('#departure-window').value=settings.departureWindow;$('#arrival-time').value=settings.arrivalTime||'';$('#departure-time').value=settings.departureTime||'';
-    $$('input[name=days]').forEach(x=>x.checked=Number(x.value)===settings.days);$$('input[name=pace]').forEach(x=>x.checked=x.value===settings.pace);$$('input[name=transport]').forEach(x=>x.checked=x.value===settings.transport);$$('input[name=preference]').forEach(x=>x.checked=settings.preferences.includes(x.value));
+    $('#departure-window').value=settings.departureWindow;$('#departure-time').value=settings.departureTime||'';
+    $$('input[name=days]').forEach(x=>x.checked=Number(x.value)===settings.days);$$('input[name=transport]').forEach(x=>x.checked=x.value===settings.transport);$$('input[name=preference]').forEach(x=>x.checked=settings.preferences.includes(x.value));
     renderChoices();renderPersonalPlaces();updateLinks();$('#resume-plan').hidden=!S.plan(settings.area);
   }
   function renderPersonalPlaces(){
@@ -186,20 +194,30 @@
     startTraffic();if(persist)persistTrip();
   }
   async function generate(override=null){
-    if(generationController)return;stopTraffic();
+    if(generationController||clarifying)return;
     if(!override&&!readForm().selected.length&&!settings.personalPlaces.length){window.RoamPlannerUI?.showStep(1);toast('先选一个想去的地方，也可以点击“选入常见地点”。');return;}
     let input=R.normalize(override||readForm());
     if(window.RoamJourneyUI&&!input.aiProfile.confirmed){
-      const confirmed=await window.RoamJourneyUI.clarify(input);if(!confirmed)return;
-      input=R.normalize(confirmed);settings=input;checkStorage(S.setDraft(settings));persistTrip();
+      let confirmed;clarifying=true;
+      try{confirmed=await window.RoamJourneyUI.clarify(input);}finally{clarifying=false;}
+      if(!confirmed)return;
+      input=R.normalize(confirmed);
+      if(document.body.dataset.plannerView==='edit'){
+        settings=input;reflectPreferences(settings);
+        checkStorage(S.setDraft(settings));persistTrip();
+      }
     }
-    const controller=new AbortController();generationController=controller;
-    lastGenerationInput=input;const progress=$('#ai-generation-progress');progress.hidden=false;progress.classList.remove('is-error');$('#ai-generation-message').textContent='方案通过校验后会自动打开行程，再查询道路和交通时间。';$('#cancel-ai-generation').hidden=false;$('#retry-ai-generation').hidden=true;
+    stopTraffic();
+    const controller=new AbortController(),limitMs=105000;
+    generationController=controller;
+    lastGenerationInput=structuredClone(input);const progress=$('#ai-generation-progress');progress.hidden=false;progress.classList.remove('is-error');$('#ai-generation-message').textContent='方案通过校验后会自动打开行程，再查询道路和交通时间。';$('#cancel-ai-generation').hidden=false;$('#retry-ai-generation').hidden=true;
     $('#travel-form').inert=true;$('.planning-aside').inert=true;$('#result-section').inert=true;
-    if(window.RoamPlannerUI?.beginGeneration)window.RoamPlannerUI.beginGeneration(input);else if(document.body.dataset.plannerView==='result'){$('#planning-section').before(progress);}else{$('#planning-section .planning-layout').before(progress);}
-    const timeout=setTimeout(()=>controller.abort('timeout'),105000);
+    if(window.RoamPlannerUI?.beginGeneration)window.RoamPlannerUI.beginGeneration(input,limitMs);else if(document.body.dataset.plannerView==='result'){$('#planning-section').before(progress);}else{$('#planning-section .planning-layout').before(progress);}
+    const timeout=setTimeout(()=>controller.abort('timeout'),limitMs);
     try{
-      const generated=await window.RoamAIService.generate(input,controller.signal);if(controller.signal.aborted)throw new Error('生成已停止');
+      const generated=await window.RoamAIService.generate(input,controller.signal,stage=>{
+        if(!controller.signal.aborted)return window.RoamPlannerUI?.generationStage?.(stage);
+      });if(controller.signal.aborted)throw new Error('生成已停止');
       generated.planningMode='ai';generated.settings.planningMode='ai';
       if(activeTrip){generated.tripId=activeTrip.id;generated.title=activeTrip.title;generated.settings.startDate=activeTrip.startDate;}
       if(plan){generated.days.forEach((d,i)=>{if(plan.days[i]?.note)d.note=plan.days[i].note;});}
@@ -208,8 +226,9 @@
     }catch(error){
       progress.classList.add('is-error');$('#cancel-ai-generation').hidden=true;$('#retry-ai-generation').hidden=false;
       $('#ai-generation-message').textContent=controller.signal.aborted?(controller.signal.reason==='timeout'?'AI 规划超时，已有行程保留，请稍后重试。':'已取消生成，已有行程保留。'):error.message;
-      window.RoamPlannerUI?.generationFailed(controller.signal.reason==='user');
-      progress.scrollIntoView({block:'center',behavior:'auto'});
+      const reason=controller.signal.reason||error.code||'SERVICE';
+      window.RoamPlannerUI?.generationFailed(reason);
+      if(!window.RoamPlannerUI)progress.scrollIntoView({block:'center',behavior:'auto'});
     }finally{clearTimeout(timeout);generationController=null;$('#travel-form').inert=false;$('.planning-aside').inert=false;$('#result-section').inert=false;}
   }
   function moveStop(from,step){const next=structuredClone(plan),day=next.days[next.activeDay],target=from+step;if(target<0||target>=day.stops.length)return;[day.stops[from],day.stops[target]]=[day.stops[target],day.stops[from]];if(!replaceCurrent(next,'调整顺序'))return;toast('顺序已调整，正在重新查询交通并核验当天负荷。');}
@@ -332,7 +351,9 @@
   $('#clear-choices').addEventListener('click',()=>{$$('input[name=spot],input[name=must]').forEach(input=>input.checked=false);preserveDraft();renderChoices();toast('已清空景点和必去标记。');});
   $('#travel-form').addEventListener('submit',event=>{event.preventDefault();if(window.RoamPlannerUI&&document.body.dataset.plannerStep!=='3')return;if(area!==$('#plan-area').value)area=$('#plan-area').value;generate();});
   $('#cancel-ai-generation').addEventListener('click',()=>generationController?.abort('user'));
-  $('#retry-ai-generation').addEventListener('click',()=>generate(lastGenerationInput));
+  $('#retry-ai-generation').addEventListener('click',()=>{
+    if(lastGenerationInput&&!$('#retry-ai-generation').hidden)generate(lastGenerationInput);
+  });
   $('#edit-plan').addEventListener('click',()=>{settings=R.normalize({...plan.settings,selected:plan.settings.selected,mustVisit:plan.settings.mustVisit});showForm(true);});
   $('#save-plan').addEventListener('click',()=>{plan.validation=R.recheck(plan);if(!plan.validation.valid){plan.warnings=R.warnings(plan);renderWarnings();toast('行程存在片区或时间冲突，请按每日提醒调整后保存。');return;}const pending=plan.days.some(needsVerification);plan.savedAt=new Date().toISOString();if(storePlan(true,'手动保存')){$('#save-status').textContent=pending?'参考草稿已保存 · 尚有交通或停留信息待确认':'已保存到当前浏览器 · 刷新可恢复此版本';toast(pending?'已保存参考草稿；仍有交通或停留信息待确认。':'行程已保存，可刷新恢复。');}else plan.savedAt=null;});
   $('#resume-plan').addEventListener('click',()=>{const saved=S.plan(area);if(saved){plan=saved;settings=plan.settings;route('result',true);renderResult();toast('已恢复上次保存的地区行程。');}});
