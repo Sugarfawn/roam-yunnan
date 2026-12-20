@@ -42,7 +42,9 @@
       copy.append(make('small','choice-caution',flags.join(' · ')));if(photo)copy.append(make('small','choice-photo-credit',photo.author+' · '+photo.license));label.append(copy);
       const mustLabel=make('label','must-visit-toggle'),must=document.createElement('input');must.type='checkbox';must.name='must';must.value=spot.id;must.checked=settings.mustVisit.includes(spot.id);must.setAttribute('aria-label','标记必去：'+spot.name);mustLabel.append(must,make('span','',must.checked?'★':'☆'));
       select.addEventListener('change',()=>{if(!select.checked&&must.checked){must.checked=false;mustLabel.querySelector('span').textContent='☆';}counts();});
-      must.addEventListener('change',()=>{if(must.checked&&!select.checked)select.checked=true;mustLabel.querySelector('span').textContent=must.checked?'★':'☆';counts();});row.append(label,mustLabel);box.append(row);
+      must.addEventListener('change',()=>{if(must.checked&&!select.checked)select.checked=true;mustLabel.querySelector('span').textContent=must.checked?'★':'☆';counts();});row.append(label,mustLabel);
+      row.append(window.RoamSpotDetails.button(spot,()=>select.checked?null:{label:'＋ 加入我的地点清单',run:()=>select.click()}));
+      box.append(row);
     }
     counts();
   }

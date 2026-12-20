@@ -166,3 +166,31 @@
  #wizard-generation-dialog #retry-ai-generation{background:#375d46;color:white}
  #wizard-generation-dialog[data-state=error] .generation-orbit{display:none}
 }
+
+.spot-more{display:none}
+@media(min-width:951px){
+ .planner-workspace button.spot-more{display:inline-block;color:#46674c;background:transparent;font-size:12px;line-height:1.5;border:0;border-bottom:1px solid #6a8b6766;padding:1px 0;cursor:pointer}
+ .planner-workspace button.spot-more:hover{color:#0c462d;border-color:currentColor}
+ .planner-workspace .planner-choice-row>.spot-more{position:absolute;bottom:11px;right:11px}
+ .planner-workspace #planner-spot-choices .planner-spot-choice{padding-right:48px}
+ .wb2-spot .spot-more{min-height:0;margin-top:3px}
+ .wb2-card-heading .spot-more{flex:none;margin-left:auto;align-self:flex-start}
+ .spot-sheet{margin:auto;width:min(780px,88vw);max-height:86vh;overflow:auto;border:1px solid #ffffff70;border-radius:16px;padding:0;background:#faf8f0;color:#294c3a;box-shadow:0 25px 80px #071f1c4d}
+ .spot-sheet::backdrop{background:#0e2823a8}
+ .spot-sheet-body{display:flex;position:relative;text-align:left}
+ .spot-sheet-body figure{position:relative;width:42%;margin:0;background:#d8ded0;flex:none}
+ .spot-sheet-body img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+ .spot-sheet-body figcaption{position:absolute;inset:auto 0 0;padding:45px 18px 18px;background:linear-gradient(transparent,#091f1cdc);color:#f8f4e8;font-size:11px;line-height:1.6}
+ .spot-sheet-body a{color:inherit;text-decoration:underline;text-underline-offset:3px}
+ .spot-sheet-info{padding:40px 35px 30px;flex:1;min-width:0}
+ .spot-sheet-info p{margin:0;line-height:1.85;font-size:14px}
+ .spot-sheet-info .spot-sheet-area{color:#8a6a39;font-size:13px;letter-spacing:1px}
+ .spot-sheet-info h2{font-size:28px;line-height:1.45;margin:6px 0 12px;font-weight:500}
+ .spot-tags{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:18px}
+ .spot-tags span{background:#e6ebdd;border-radius:16px;font-size:12px;color:#486443;padding:4px 10px}
+ .spot-sheet-info .spot-duration{border-top:1px solid #dce2d6;margin-top:18px;padding-top:14px;font-size:16px}
+ .spot-sheet-info small,.spot-sheet-info .spot-verify{font-size:12px;color:#66755f}
+ .spot-sheet-info .spot-verify,.spot-sheet-info .spot-advice{margin-top:12px}
+ .spot-sheet button.spot-sheet-close{position:absolute;right:12px;top:12px;font-size:23px;color:#355743;width:34px;height:34px;background:#eceee3;border:0;border-radius:50%;cursor:pointer}
+ .spot-sheet button.spot-sheet-apply{margin-top:23px;background:#315841;color:#fff;border:0;border-radius:7px;font-size:14px;padding:13px 20px;cursor:pointer}
+}
