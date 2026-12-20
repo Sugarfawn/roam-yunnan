@@ -3,7 +3,7 @@
   const D=window.RoamDestinations,A=window.RoamAttractions,R=window.RoamRules,T=window.RoamTravelTemplates,S=window.RoamTravelStore;
   const $=selector=>document.querySelector(selector),$$=selector=>[...document.querySelectorAll(selector)];
   const query=new URLSearchParams(location.search),requested=query.get('place');
-  let area=D.get(requested)?requested:S.lastArea(),plan=null,settings=S.draft(area),toastTimer=0,generationController=null,lastGenerationInput=null,activeTrip=null,trafficController=null,trafficRun=0,trafficCompleted=0;
+  let area=D.get(requested)?requested:S.lastArea(),plan=null,settings=S.draft(area),toastTimer=0,generationController=null,lastGenerationInput=null,activeTrip=null,trafficController=null,trafficRun=0,trafficCompleted=0,trafficTotal=0;
   const make=(tag,className,text)=>{const node=document.createElement(tag);if(className)node.className=className;if(text!==undefined)node.textContent=text;return node;};
   function notify(text){const el=$('#travel-notice');el.hidden=false;el.textContent=text;}
   function toast(text){const el=$('#travel-toast');el.textContent=text;el.classList.add('visible');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('visible'),2500);}
@@ -113,20 +113,27 @@
     const F=window.RoamTraffic,states=plan.days.map(d=>F.assess(plan,d)),over=states.filter(a=>a.status==='over').length,tight=states.filter(a=>a.status==='tight').length;
     const remaining=states.filter(a=>!['empty','transfer'].includes(a.status)&&a.complete!==true).length;
     const hasPlaces=plan.days.some(day=>(window.RoamTraffic.entries(day,plan.settings)||[]).length);
-    $('#traffic-verification-text').textContent=hasPlaces?(trafficController?`正在核验各日交通（${trafficCompleted}/${plan.days.filter(d=>d.type!=='transfer').length}）… `:'')+(over?`${over} 天安排过满，请删减或改期。 `:'')+(tight?`${tight} 天时间偏紧。 `:'')+(remaining?`${remaining} 天仍有交通、酒店或停留信息待补。`:states.some(a=>a.status==='transfer')?'城际转场尚需单独核实。':over||tight?'':`各日已完成当前道路与时间预算核验，出行前仍需复核。`):'还没有安排地点；添加地点或填写每日行程后再核验交通。';
-    if(window.RoamWorkbench){window.RoamWorkbench.render(plan);renderWarnings();return;}
+    $('#traffic-verification-text').textContent=hasPlaces?(trafficController?`正在核验各日交通（${trafficCompleted}/${trafficTotal}）… `:'')+(over?`${over} 天安排过满，请删减或改期。 `:'')+(tight?`${tight} 天时间偏紧。 `:'')+(remaining?`${remaining} 天仍有交通、酒店或停留信息待补。`:states.some(a=>a.status==='transfer')?'城际转场尚需单独核实。':over||tight?'':`各日已完成当前道路与时间预算核验，出行前仍需复核。`):'还没有安排地点；添加地点或填写每日行程后再核验交通。';
+    if(window.RoamWorkbench){renderWarnings();return;}
     const target=$('#day-traffic-assessment');if(target)window.RoamPlannerView.renderAssessment(plan,plan.days[plan.activeDay],target,{applyTrafficSuggestion,editPlan(){settings=plan.settings;showForm(true);}});
     renderTabs();renderWarnings();
   }
   function startTraffic(force=false){
     if(!plan||document.body.dataset.plannerView!=='result'||trafficController)return;
     const F=window.RoamTraffic;
-    if(!force&&plan.days.every(d=>d.type==='transfer'||F.fresh(d,plan.settings))){updateTrafficUI();return;}
+    // One queue owns traffic for both the board and the map. Saved evidence
+    // has distances but no geometry, so reload paths when the map needs them.
+    const wb=window.RoamWorkbench;
+    const dayNumbers=plan.days.filter(d=>d.type!=='transfer'&&F.entries(d,plan.settings).length&&
+      (force||!F.fresh(d,plan.settings)||wb?.needsPath?.(plan,d))).map(d=>d.dayNumber);
+    trafficTotal=dayNumbers.length;
+    if(!trafficTotal){updateTrafficUI();return;}
+    wb?.invalidateRoutes?.(dayNumbers);
     if(force){window.RoamJourneyRouting.clear();for(const day of plan.days)delete day.traffic;plan.savedAt=null;}
     const activePlan=plan,controller=new AbortController(),run=++trafficRun;trafficController=controller;trafficCompleted=0;updateTrafficUI();
     const timeout=setTimeout(()=>controller.abort('timeout'),65000);let failure=null;
     const matches=()=>plan===activePlan&&run===trafficRun&&!controller.signal.aborted&&document.body.dataset.plannerView==='result';
-    window.RoamTrafficService.checkPlan(plan,{signal:controller.signal,onDay(result){
+    window.RoamTrafficService.checkPlan(plan,{dayNumbers,signal:controller.signal,onDay(result){
       if(!matches())return;const day=plan.days.find(d=>d.dayNumber===result.dayNumber);if(!day)return;
       // A different point selected by the user while querying must invalidate old evidence.
       const merged=window.RoamPersonalPlaces.normalizeBindings({...result.bindings,...plan.settings.poiBindings});
@@ -134,10 +141,10 @@
       if(result.traffic.fingerprint!==F.fingerprint(day,settingsWithBindings))return;
       plan.settings.poiBindings=merged;day.traffic=result.traffic;settings=plan.settings;
       window.RoamWorkbench?.setDayRoutes(plan,result.dayNumber,result.points,result.legs);
-      persistTraffic();
-    },onProgress(done){if(matches()){trafficCompleted=done;updateTrafficUI();}}}).catch(error=>{
+      trafficCompleted++;persistTraffic();
+    }}).catch(error=>{
       if(matches()&&error.name!=='AbortError')failure='交通服务暂不可用，行程已保留；未核实部分不会当作可行。';
-    }).finally(()=>{clearTimeout(timeout);if(plan===activePlan&&run===trafficRun&&document.body.dataset.plannerView==='result'){trafficController=null;persistTraffic();if(controller.signal.reason==='timeout')$('#traffic-verification-text').textContent='交通核验超时，已保留查到的路段；其余待确认，可重新查询。';else if(failure)$('#traffic-verification-text').textContent=failure;}});
+    }).finally(()=>{clearTimeout(timeout);if(plan===activePlan&&run===trafficRun&&document.body.dataset.plannerView==='result'){trafficController=null;persistTraffic();if(controller.signal.reason==='timeout')$('#traffic-verification-text').textContent='交通核验超时，已保留查到的路段；其余待确认，可重新查询。';else if(failure)$('#traffic-verification-text').textContent=failure;window.RoamWorkbench?.refreshLegs?.();}});
   }
   function applyTrafficSuggestion(option){
     const changed=window.RoamTraffic.applySuggestion(plan,option);if(!changed)return;
@@ -233,6 +240,7 @@
     stopTraffic();assessAfterEdit();persistTrip(true,label);checkStorage(S.setDraft(settings));storePlan();renderResult();return true;
   }
   window.RoamJourneyController={
+    ensureTraffic:()=>startTraffic(),
     context(){return{settings:document.body.dataset.plannerView==='edit'?readForm():settings,plan,trip:activeTrip,initialEntry:!query.has('trip')&&!query.has('spots')&&!query.has('step')&&!query.has('demo')};},
     create(value){
       stopTraffic();const seed=value.fresh?{area:value.area||settings.area,days:value.days}:{...(document.body.dataset.plannerView==='result'?settings:readForm())};

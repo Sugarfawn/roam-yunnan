@@ -21,8 +21,8 @@
     }
     return{dayNumber:day.dayNumber,bindings:settings.poiBindings,traffic:F.evidence(day,settings,legs),points,legs};
   }
-  async function checkPlan(plan,{signal,onDay,onProgress}={}){
-    const snapshot=JSON.parse(JSON.stringify(plan)),eligible=snapshot.days.filter(d=>d.type!=='transfer');let cursor=0,done=0;
+  async function checkPlan(plan,{signal,onDay,onProgress,dayNumbers}={}){
+    const snapshot=JSON.parse(JSON.stringify(plan)),eligible=snapshot.days.filter(d=>d.type!=='transfer'&&(!dayNumbers||dayNumbers.includes(d.dayNumber)));let cursor=0,done=0;
     if(root.RoamAMap?.load)await wait(root.RoamAMap.load(),signal);
     await Promise.all([0,1].map(async()=>{while(cursor<eligible.length){guard(signal);const day=eligible[cursor++],result=await checkDay(snapshot,day,{signal});guard(signal);onDay?.(result);onProgress?.(++done,eligible.length);}}));
   }
