@@ -182,20 +182,21 @@
       input=R.normalize(confirmed);settings=input;checkStorage(S.setDraft(settings));persistTrip();
     }
     const controller=new AbortController();generationController=controller;
-    lastGenerationInput=input;const progress=$('#ai-generation-progress');progress.hidden=false;progress.classList.remove('is-error');$('#ai-generation-message').textContent='正在安排你选择的地点，检查分组与时间；如有冲突会自动校正一次…';$('#cancel-ai-generation').hidden=false;$('#retry-ai-generation').hidden=true;
+    lastGenerationInput=input;const progress=$('#ai-generation-progress');progress.hidden=false;progress.classList.remove('is-error');$('#ai-generation-message').textContent='方案通过校验后会自动打开行程，再查询道路和交通时间。';$('#cancel-ai-generation').hidden=false;$('#retry-ai-generation').hidden=true;
     $('#travel-form').inert=true;$('.planning-aside').inert=true;$('#result-section').inert=true;
-    if(window.RoamPlannerUI?.beginGeneration)window.RoamPlannerUI.beginGeneration();else if(document.body.dataset.plannerView==='result'){$('#planning-section').before(progress);}else{$('#planning-section .planning-layout').before(progress);}
+    if(window.RoamPlannerUI?.beginGeneration)window.RoamPlannerUI.beginGeneration(input);else if(document.body.dataset.plannerView==='result'){$('#planning-section').before(progress);}else{$('#planning-section .planning-layout').before(progress);}
     const timeout=setTimeout(()=>controller.abort('timeout'),105000);
     try{
-      const generated=await window.RoamAIService.generate(input,controller.signal);if(controller.signal.aborted)return;
+      const generated=await window.RoamAIService.generate(input,controller.signal);if(controller.signal.aborted)throw new Error('生成已停止');
       generated.planningMode='ai';generated.settings.planningMode='ai';
       if(activeTrip){generated.tripId=activeTrip.id;generated.title=activeTrip.title;generated.settings.startDate=activeTrip.startDate;}
       if(plan){generated.days.forEach((d,i)=>{if(plan.days[i]?.note)d.note=plan.days[i].note;});}
-      plan=generated;settings=plan.settings;area=settings.area;if(activeTrip)activeTrip.mode='ai';persistTrip(true,'AI重新安排');checkStorage(S.setDraft(settings));storePlan();route('result',true);renderResult();progress.hidden=true;window.RoamPlannerUI?.endGeneration();$('#result-section').inert=false;focusSection('#result-title');toast('AI 草案已生成，正在查询各日交通并核验实际负荷。');
+      plan=generated;settings=plan.settings;area=settings.area;if(activeTrip)activeTrip.mode='ai';persistTrip(true,'AI重新安排');checkStorage(S.setDraft(settings));storePlan();route('result',true);renderResult();progress.hidden=true;window.RoamPlannerUI?.endGeneration();$('#result-section').inert=false;focusSection('#result-title');const pendingNames=(plan.unassigned||[]).map(id=>window.RoamAttractions.get(id)?.name).filter(Boolean);
+      toast(pendingNames.length?'已生成行程，'+pendingNames.slice(0,2).join('、')+(pendingNames.length>2?'等 '+pendingNames.length+' 个地点':'')+'在「待安排」中。':'AI 草案已生成，正在查询各日交通并核验实际负荷。');
     }catch(error){
       progress.classList.add('is-error');$('#cancel-ai-generation').hidden=true;$('#retry-ai-generation').hidden=false;
       $('#ai-generation-message').textContent=controller.signal.aborted?(controller.signal.reason==='timeout'?'AI 规划超时，已有行程保留，请稍后重试。':'已取消生成，已有行程保留。'):error.message;
-      window.RoamPlannerUI?.generationFailed(controller.signal.aborted);
+      window.RoamPlannerUI?.generationFailed(controller.signal.reason==='user');
       progress.scrollIntoView({block:'center',behavior:'auto'});
     }finally{clearTimeout(timeout);generationController=null;$('#travel-form').inert=false;$('.planning-aside').inert=false;$('#result-section').inert=false;}
   }

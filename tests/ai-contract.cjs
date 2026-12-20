@@ -6,6 +6,17 @@ const E=engine(),R=E.RoamRules,A=E.RoamAIPlan;
 const input={area:'erhai',days:3,pace:'slow',transport:'drive',selected:['dali-old-city'],mustVisit:['dali-old-city'],aiRequest:'希望多看白族村落，少赶路。'},base=R.generate(input);
 const proposal={title:'大理，留白之间',summary:'按古城、村落与湖岸分日，保留慢游空间。交通和开放仍需出发前确认。',days:base.days.map((day,i)=>({dayNumber:i+1,theme:day.theme,reason:'同片区游览，给休息留出余量。',stops:[...day.stops]}))};
 const copy=x=>JSON.parse(JSON.stringify(x));
+{
+  const {payload,planningInput}=require('../server.cjs');
+  const selected=['dali-old-city','dali-three-pagodas','dali-xizhou','dali-longkan','dali-caicun'];
+  const full=payload(E,{settings:{area:'erhai',days:4,pace:'slow',selected}});
+  const before=JSON.stringify(full);
+  const sent=planningInput(full);
+  assert.deepEqual(Array.from(sent.catalogue,s=>s.id).sort(),[...selected].sort());
+  assert.ok(sent.baseline.days.every(d=>!d.ids&&d.stops.every(id=>selected.includes(id))));
+  assert.equal(JSON.stringify(full),before);
+  assert.equal(sent.baseline.days.length,4);
+}
 const swapped=copy(proposal);[swapped.days[0].stops,swapped.days[1].stops]=[swapped.days[1].stops,swapped.days[0].stops];
 const valid=A.apply(base,swapped,{model:'test-model'});assert.ok(valid.ai);assert.ok(valid.days[0].stops.includes('dali-xizhou'));assert.ok(valid.validation.valid);assert.equal(valid.settings.aiRequest,input.aiRequest);
 const disclaimer=copy(proposal);disclaimer.summary='不保证天气，实时路况待核实；本说明不提供精确车程。';assert.ok(A.apply(base,disclaimer),'negative disclaimers are not factual promises');

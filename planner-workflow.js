@@ -123,11 +123,42 @@
   const waitKicker=make('p','step-kicker','04 / YOUR JOURNEY IS TAKING SHAPE'),waitTitle=make('h2','','正在安排，你的云南之旅');waitTitle.id='wizard-generation-title';
   const waitCopy=make('p','generation-description','DeepSeek 正在结合你选的地点与旅行偏好编排。生成后还会核验道路交通。');
   const progress=$('#ai-generation-progress'),dismissWait=make('button','wizard-dismiss','返回调整');dismissWait.id='dismiss-generation';dismissWait.type='button';dismissWait.hidden=true;dismissWait.addEventListener('click',()=>endGeneration());
-  waitDialog.append(waitKicker,waitVisual,waitTitle,waitCopy,progress,dismissWait);document.body.append(waitDialog);
+  const waitInfo=make('section','generation-info'),summary=make('strong'),elapsed=make('span','generation-elapsed');
+  const chosen=make('div','generation-places'),infoLine=make('div','generation-summary');
+  infoLine.append(summary,elapsed);waitInfo.append(infoLine,chosen);
+  waitDialog.append(waitKicker,waitVisual,waitTitle,waitCopy,waitInfo,progress,dismissWait);document.body.append(waitDialog);
+  let clock=0;
+  function stopClock(){clearInterval(clock);clock=0;}
+  waitDialog.addEventListener('close',stopClock);
   waitDialog.addEventListener('cancel',event=>{event.preventDefault();if(waitDialog.dataset.state==='loading')$('#cancel-ai-generation').click();else endGeneration();});
-  function beginGeneration(){waitDialog.dataset.state='loading';waitTitle.textContent='正在安排，你的云南之旅';waitCopy.textContent='DeepSeek 正在结合你选的地点与旅行偏好编排。生成后还会核验道路交通。';dismissWait.hidden=true;progress.hidden=false;if(!waitDialog.open)waitDialog.showModal();buttons[3].classList.add('is-current');}
-  function generationFailed(cancelled){waitDialog.dataset.state='error';waitTitle.textContent=cancelled?'已暂停这次安排':'这次安排还未完成';waitCopy.textContent='你选的地点与设置都已保留，可以重试或返回调整。';dismissWait.hidden=false;}
-  function endGeneration(){waitDialog.close();buttons[3].classList.remove('is-current');}
+  function beginGeneration(settings){
+    stopClock();
+    const started=performance.now();
+    const places=[...settings.selected.map(id=>window.RoamAttractions.get(id)?.name),...settings.personalPlaces.map(p=>p.name)].filter(Boolean);
+    const city=window.RoamDestinations.get(settings.area)?.city||'云南';
+    waitDialog.dataset.state='loading';
+    waitTitle.textContent='正在编排你的行程';
+    waitCopy.textContent='已提交旅行偏好，正在等待 DeepSeek 返回方案。';
+    summary.textContent=city+' · '+settings.days+' 天 · 已选 '+places.length+' 处';
+    chosen.replaceChildren(...places.map(name=>make('span','',name)));
+    chosen.scrollTop=0;
+    function tick(){
+      const seconds=Math.floor((performance.now()-started)/1000);
+      elapsed.textContent='已等待 '+seconds+' 秒';
+      if(seconds>=20)waitCopy.textContent='仍在等待路线结果。可以取消并返回调整，已选地点会保留。';
+    }
+    tick();clock=setInterval(tick,1000);
+    dismissWait.hidden=true;progress.hidden=false;
+    if(!waitDialog.open)waitDialog.showModal();
+    buttons[3].classList.add('is-current');
+  }
+  function generationFailed(cancelled){
+    stopClock();waitDialog.dataset.state='error';
+    waitTitle.textContent=cancelled?'已取消本次生成':'这次安排还未完成';
+    waitCopy.textContent='地点与偏好已保留，可以重试或返回调整。';
+    dismissWait.hidden=false;
+  }
+  function endGeneration(){stopClock();waitDialog.close();buttons[3].classList.remove('is-current');}
   function restoreStep(state){
     if(!state?.plannerStep||document.body.dataset.plannerView!=='edit')return false;
     const qs=new URLSearchParams(location.search);

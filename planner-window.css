@@ -146,3 +146,23 @@
  }
  .planner-workspace #arrange-trip-step .option-row input:focus-visible+span{outline:2px solid #486944;outline-offset:2px}
 }
+
+.generation-info{display:none}
+@media(min-width:951px){
+ #wizard-generation-dialog{padding:30px clamp(30px,4vw,48px);border-radius:14px}
+ #wizard-generation-dialog .generation-orbit{width:48px;height:48px}
+ #wizard-generation-dialog .step-kicker{margin-bottom:18px}
+ #wizard-generation-dialog h2{margin:12px 0 5px;font-size:25px}
+ #wizard-generation-dialog .generation-description{color:#506c57}
+ #wizard-generation-dialog .generation-info{display:block;text-align:left;margin:18px 0 0;padding:14px 18px;background:#e6ebdf;border-radius:9px}
+ .generation-summary{display:flex;gap:8px;align-items:center;justify-content:space-between;font-size:14px}
+ .generation-summary strong{font-weight:500}
+ .generation-elapsed{color:#52694d;font-size:13px;font-variant-numeric:tabular-nums}
+ .generation-places{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;max-height:104px;overflow:auto}
+ .generation-places span{padding:5px 9px;background:#fffcf4;border-radius:5px;font-size:12px;overflow-wrap:anywhere}
+ #wizard-generation-dialog .ai-generation-progress{display:block;text-align:center;margin:10px 0 0;border:0;padding:4px 0}
+ #wizard-generation-dialog .ai-generation-progress p{margin:0 0 10px}
+ #wizard-generation-dialog .ai-generation-progress button,#wizard-generation-dialog .wizard-dismiss{font-size:14px;padding:10px 24px;border-radius:6px}
+ #wizard-generation-dialog #retry-ai-generation{background:#375d46;color:white}
+ #wizard-generation-dialog[data-state=error] .generation-orbit{display:none}
+}
