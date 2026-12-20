@@ -68,7 +68,7 @@
 
 @media(min-width:951px){
  .wb2-shell{transition:none}
- .wb2-shell.no-assistant:not(.no-map){grid-template-columns:0 minmax(0,1fr) clamp(320px,var(--map-width,36vw),calc(100% - 500px))}
+ .wb2-shell.no-assistant:not(.no-map){grid-template-columns:0 minmax(0,1fr) clamp(320px,var(--map-width,33vw),calc(100% - 500px))}
  .wb2-shell.map-wide:not(.no-map){grid-template-columns:0 0 1fr}
  .map-wide .wb2-canvas,.map-wide .wb2-divider{visibility:hidden}
  .wb2-map-panel{position:relative}
@@ -123,4 +123,40 @@
  .wb2-spot button:disabled{opacity:.4}
  .wb2-more{margin:12px;flex:none;font-size:13px}
  .wb2-missing{margin:18px;font-size:13px;line-height:1.7}
+}
+
+.wb2-summary{display:none}
+.wb2-index{margin-right:5px}
+@media(min-width:951px){
+ .wb2-day-head{border-radius:10px 10px 6px 6px;background:#fffdf6de;border-top-width:4px;padding:10px 13px 9px;margin:0 4px 8px;box-shadow:0 2px 8px #18362709}
+ .wb2-day-date{margin:0}
+ .wb2-day-date>span{font-size:13px;color:#5d6c5d}
+ .wb2-day-head h3{font-size:16px;margin:9px 0 6px;line-height:1.45;color:#274935;overflow-wrap:anywhere;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .wb2-day-reason{font-size:12px;line-height:1.65;color:#60735f;margin-top:5px}
+ .wb2-day-reason p{font-size:13px;color:#3d5a44}
+ .wb2-summary{width:100%;display:flex;gap:4px;align-items:center;justify-content:space-between;padding:7px 8px;box-sizing:border-box;border:0;border-radius:6px;background:#e9efe5;color:#405d46;font-size:12px}
+ .wb2-summary:hover{background:#dce8d6}
+ .wb2-summary strong{font-weight:500;white-space:nowrap}
+ .wb2-summary[data-status=over],.wb2-summary[data-status=tight]{background:#f9e7cf;color:#874c1d}
+ .wb2-card{background:#fffef9;border-color:#d8e0d4;padding:12px;border-radius:11px;box-shadow:0 3px 8px #24391d08}
+ .wb2-card-heading{gap:9px}
+ .wb2-card-heading img{width:65px;height:76px;border-radius:8px}
+ .wb2-index{font:500 12px/1.4 Arial,sans-serif;color:var(--day);display:inline-block;border-bottom:1px solid currentColor;vertical-align:2px}
+ .wb2-card-copy h3{font-size:15px;line-height:1.4;font-weight:600;color:#25402e;overflow-wrap:anywhere}
+ .wb2-card-copy small,.wb2-time{font-size:12px;color:#566b55;line-height:1.4}
+ .wb2-card-actions{margin-top:9px;border-top:1px solid #e9eae0;padding-top:7px;gap:4px}
+ .wb2-card-actions button{font-size:12px;padding:4px 6px;min-height:28px;color:#3c5845;background:#eff3eb}
+ .wb2-leg{padding:6px 4px;font-size:13px;color:#3d5b46;background:#f9f9f0cc;border-radius:6px}
+ .wb2-leg:hover{background:#fffdf2}
+ .wb2-leg:before{content:'↓';margin-right:7px;font-weight:700}
+ .wb2-budget{width:min(460px,90vw);box-sizing:border-box;max-height:84vh;overflow:auto;color:#2c503d;background:#fcfaf2;border:1px solid #e7e7d9;border-radius:15px;padding:0;margin:auto;box-shadow:0 18px 60px #1327194d}
+ .wb2-budget::backdrop{background:#102a22a3}
+ .wb2-budget section{padding:28px 30px}
+ .wb2-budget h2{font-size:22px;font-weight:500;margin:0 0 6px}
+ .wb2-budget-close{position:absolute;right:16px;top:17px;border:0;background:#e9eee2;color:#385b43;font-size:20px;border-radius:50%;width:34px;height:34px}
+ .wb2-budget-status{font-size:13px;color:#8b632e;margin:4px 0 14px}
+ .wb2-budget dl{display:grid;grid-template-columns:auto 1fr;gap:12px;font-size:14px;background:#ebf0e5;border-radius:9px;padding:18px;margin:14px 0}
+ .wb2-budget dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+ .wb2-budget :is(dt,dd):last-of-type{font-weight:600;border-top:1px solid #c9d4c6;padding-top:10px}
+ .wb2-budget-note{font-size:13px;line-height:1.7;margin:6px 0;color:#546855}
 }
