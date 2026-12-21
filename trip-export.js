@@ -239,7 +239,7 @@
     '<button type="button" class="tx-save">保存长图</button>'+
     '<div class="tx-actions"><button type="button" class="tx-copy">复制文字</button><button type="button" class="tx-print">打印 / PDF</button></div>'+
     '<p class="tx-status" role="status"></p><textarea class="tx-fallback" aria-label="可手动复制的行程" readonly hidden></textarea>'+
-    '<details class="tx-backup"><summary>完整备份 · JSON</summary><p>备份包含私人地点、旅行偏好和历史记录，不受上方勾选限制。请仅供自己保存。</p>'+
+    '<details class="tx-backup"><summary>完整备份 · JSON</summary><p>备份包含私人地点、预算、旅行偏好和历史记录，不受上方勾选限制。请仅供自己保存。</p>'+
     '<button type="button">下载完整备份</button></details></aside></div>';
   document.body.append(dialog);
   const $=selector=>dialog.querySelector(selector),panel=$('.tx-preview'),fallback=$('.tx-fallback');

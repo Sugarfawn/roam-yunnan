@@ -179,7 +179,11 @@
   setInterval(()=>{if(!document.hidden&&document.body.dataset.plannerView==='result')startTraffic();},60000);
   function renderUnassigned(){if(window.RoamJourneyUI){window.RoamJourneyUI.renderPool();return;}const box=$('#unassigned-spots');box.replaceChildren();box.hidden=!(plan.unassigned.length||plan.unassignedRegions?.length);if(box.hidden)return;box.append(make('h3','','仍留在心愿清单的计划'),make('p','','已保留未能安排的景点或地区，不会静默丢弃。可增加天数或减少地区。'));const list=make('ul');plan.unassigned.forEach(id=>list.append(make('li','',A.get(id).name)));plan.unassignedRegions.forEach(id=>list.append(make('li','',T.areas[id].label+'（尚未安排完整观光日）')));box.append(list);const edit=make('button','text-gold','修改计划 ↗');edit.type='button';edit.addEventListener('click',()=>showForm(true));box.append(edit);}
   function renderResult(persist=true){
-    if(!activeTrip){activeTrip={id:plan.tripId||window.RoamTripLibrary.id(),title:plan.title||D.get(plan.settings.area).city+' · '+plan.settings.days+'天旅行',startDate:plan.settings.startDate||'',mode:plan.planningMode==='manual'?'manual':'ai',settings:plan.settings};plan.tripId=activeTrip.id;}
+    if(!activeTrip){activeTrip={id:plan.tripId||window.RoamTripLibrary.id(),title:plan.title||D.get(plan.settings.area).city+' · '+plan.settings.days+'天旅行',startDate:plan.settings.startDate||'',mode:plan.planningMode==='manual'?'manual':'ai',settings:plan.settings};
+      plan.tripId=activeTrip.id;
+      const previous=window.RoamTripLibrary.get(activeTrip.id);
+      if(previous?.travelBudget)activeTrip.travelBudget=previous.travelBudget;
+    }
     document.body.dataset.plannerView='result';
     $('#planning-section').hidden=true;$('#result-section').hidden=false;const regions=plan.settings.areas.map(id=>T.areas[id].label),preferences=plan.settings.preferences.map(id=>R.preferenceNames[id]).join(' · ')||'随心发现';
     $('#result-title').textContent=activeTrip?.title||(regions.length>1?regions.join(' → '):D.get(plan.settings.area).city)+' · '+plan.settings.days+' 天'+({slow:'慢慢走',standard:'刚刚好',full:'自在探索'}[plan.settings.pace]);
@@ -306,6 +310,15 @@
   }
   window.RoamJourneyController={
     ensureTraffic:()=>startTraffic(),
+    // Keep private amounts outside the plan sent to AI and outside route revisions.
+    saveBudget(tripId,value){
+      if(!activeTrip||activeTrip.id!==tripId||!plan)return false;
+      const previous=activeTrip.travelBudget;
+      activeTrip.travelBudget=value;
+      if(persistTrip())return true;
+      activeTrip.travelBudget=previous;
+      return false;
+    },
     saveStep(){if(activeTrip&&document.body.dataset.plannerView==='edit'){settings=readForm();persistTrip();}},
     context(){return{settings:document.body.dataset.plannerView==='edit'?readForm():settings,plan,trip:activeTrip,initialEntry:!query.has('trip')&&!query.has('spots')&&!query.has('step')&&!query.has('demo')};},
     create(value){
