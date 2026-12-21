@@ -28,7 +28,7 @@
  const pendingButton=button('待安排',()=>{pool.hidden=!pool.hidden;},'wb2-pending-button');
  const outingButton=button('途中调整',()=>openOuting(),'wb2-outing');
  const reviewButton=button('行程体检',()=>openReview(),'wb2-review');
- const controls=node('div','wb2-canvas-controls');controls.append(reviewButton,outingButton,button('＋ 添加地点',()=>search(active)),pendingButton,button('重查交通',()=>$('#traffic-recheck').click()),tools);ch.append(node('span','','滚轮上下浏览 · 触控板捏合缩放 · 拖动卡片排序'),controls);
+ const controls=node('div','wb2-canvas-controls');controls.append(reviewButton,button('优化路线',openOptimizer,'wb2-optimize'),outingButton,button('＋ 添加地点',()=>search(active)),pendingButton,button('重查交通',()=>$('#traffic-recheck').click()),tools);ch.append(node('span','','滚轮上下浏览 · 触控板捏合缩放 · 拖动卡片排序'),controls);
  const viewport=node('div','wb2-viewport'),world=node('div','wb2-world'),pool=node('div','wb2-pool');pool.hidden=true;viewport.append(world);canvas.append(ch,viewport,pool);
  const timeline=node('div','wb2-timeline'),track=node('div','wb2-track'),rail=node('div');
  track.append(rail);track.tabIndex=0;track.setAttribute('aria-label','横向浏览行程');
@@ -402,6 +402,14 @@
   return (h?h+'小时':'')+(m||!h?m+'分钟':'');
  }
  function spanTime(low,high){return low===high?minutes(low):minutes(low)+' – '+minutes(high);}
+ function openOptimizer(){
+  root.RoamRouteOptimizer.open(active,(next,n)=>{
+   if(!C().update(next,'优化路线 · 第 '+n+' 天'))return false;
+   chat.invalidate('路线顺序已调整，请按最新行程重新讨论。');
+   if(view.map)daySelection(n-1);else{active=n-1;revealDay(active);}
+   C().notify('第 '+n+' 天路线已更新，可通过「撤销」恢复。');return true;
+  });
+ }
  function openOuting(index){
   root.RoamOuting.open(index,active,(next,n)=>{
    if(!C().update(next,'途中调整 · 第 '+n+' 天'))return false;

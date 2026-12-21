@@ -1,0 +1,62 @@
+.wb2-canvas-head button.wb2-optimize{display:none}
+@media(min-width:951px){
+ .wb2-canvas-head button.wb2-optimize{display:inline-flex;background:#275b43;color:white;border-color:#275b43;align-items:center}
+ .wb2-canvas-head button.wb2-optimize:hover{background:#194733}
+ @container(max-width:950px){
+  .wb2-canvas-head>span{display:none}
+  .wb2-canvas-controls{width:100%;justify-content:space-between;flex-wrap:wrap}
+ }
+}
+.ro-dialog{width:min(950px,94vw);max-height:94vh;background:#fcfcf8;border:0;border-radius:20px;padding:0;margin:auto;color:#233f32;box-shadow:0 20px 85px #0f271c38;font-size:14px;line-height:1.5}
+.ro-dialog::backdrop{background:#10291f66}
+.ro-wrap{padding:22px 26px}
+.ro-head,.ro-summary,.ro-foot,.ro-line{display:flex;align-items:center;gap:12px}
+.ro-head h2{margin:0;font-size:22px;letter-spacing:.04em}
+.ro-dialog button,.ro-day{font:inherit;color:inherit;cursor:pointer;background:white;border:1px solid #d9e1d6;border-radius:9px;padding:9px 16px}
+.ro-dialog button:hover,.ro-day:hover{border-color:#51765a}
+.ro-dialog button[hidden]{display:none}
+.ro-dialog .ro-close{font-size:23px;margin-left:auto;line-height:1;padding:6px 10px;border:none;background:transparent}
+.ro-day{padding:7px 10px;font-size:13px}
+.ro-summary{min-height:54px;margin:16px 0;background:#e6f0e4;border-radius:10px;padding:8px 16px;color:#27583d;box-sizing:border-box;overflow-wrap:anywhere}
+.ro-summary strong{font-size:19px}
+.ro-summary span,.ro-foot span{font-size:13px;color:#516c58}
+.ro-busy:before{content:'';width:14px;height:14px;border-radius:50%;border:2px solid #adcaaf;border-top-color:#27583d;animation:ro-spin .9s linear infinite}
+@keyframes ro-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.ro-busy:before{animation:none}}
+.ro-body{display:grid;grid-template-columns:36% minmax(0,1fr);gap:20px;height:clamp(275px,54vh,500px)}
+.ro-left{display:flex;flex-direction:column;min-height:0;gap:10px}
+.ro-tabs{display:flex;gap:8px}
+.ro-dialog .ro-tab{flex:1;text-align:left;padding:10px 14px;color:#576b5e;font-size:13px}
+.ro-tab strong,.ro-tab span{display:block}
+.ro-tab strong{font-size:21px;line-height:1.55;color:inherit;font-variant-numeric:tabular-nums}
+.ro-dialog .ro-tab[aria-pressed=true]{background:#e9f3e9;border-color:#417958;color:#23593e}
+.ro-dialog .ro-tab:first-child[aria-pressed=true]{background:#faf1e3;border-color:#b28b56;color:#82532b}
+.ro-list{list-style:none;padding:6px 10px 6px 2px;margin:0;overflow:auto;overscroll-behavior:contain}
+.ro-line{gap:10px;font-weight:600;overflow-wrap:anywhere}
+.ro-number,.ro-pin{display:inline-grid;place-items:center;height:25px;min-width:25px;border-radius:20px;color:white;background:#356848;font-size:12px;font-weight:600}
+.ro-pin{padding:0 4px;border:2px solid white;box-shadow:0 2px 6px #1a352e42;white-space:nowrap}
+.ro-leg{margin:3px 0 3px 12px;padding:4px 0 4px 21px;border-left:1px dashed #b5c4b4;color:#627565;font-size:12px}
+.ro-line small{font-size:11px;margin-left:auto;color:#786747;background:#f6efe1;padding:2px 7px;border-radius:5px;white-space:nowrap;font-weight:500}
+.ro-line small.ro-move{color:#215e42;background:#e2f0e5}
+.ro-body>.ro-list li+li{margin-top:10px}
+.ro-panel,.ro-message{display:grid;position:relative;border-radius:13px;overflow:hidden;background:#f1f4ec}
+.ro-message{place-items:center;margin:0;padding:0 14%;color:#566d5b;line-height:2}
+.ro-map{position:absolute;inset:0}
+.ro-caption{position:absolute;top:12px;left:12px;padding:7px 11px;border-radius:8px;background:#fffef9f5;font-size:12px;box-shadow:0 2px 8px #3145361c;pointer-events:none}
+.ro-foot{padding-top:16px;border-top:1px solid #e0e6da;margin-top:18px}
+.ro-foot span{margin-right:auto}
+.ro-dialog .ro-apply{color:white;background:#265b42;border-color:#265b42}
+.ro-dialog .ro-apply:hover{background:#17442d}
+@media(max-height:670px){
+ .ro-wrap{padding:14px 20px}
+ .ro-body{height:49vh}
+ .ro-summary{margin:10px 0}
+ .ro-foot{margin-top:10px;padding-top:10px}
+}
+.ro-lock{display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer}
+.ro-lock input{width:15px;height:15px;margin:0;accent-color:#27583d}
+.ro-lock[hidden]{display:none}
+.ro-summary .ro-end{margin-left:auto;color:#27583d;font-weight:600}
+.ro-body.ro-compact{height:auto;min-height:155px;max-height:42vh;grid-template-rows:minmax(0,1fr)}
+.ro-body.ro-compact .ro-message{min-height:150px;padding:0 8%}
+.ro-dialog .ro-locate{background:#265b42;color:white}
