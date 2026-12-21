@@ -6,7 +6,7 @@
  const node=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;};
  const button=(label,fn,cls='')=>{const b=node('button',cls,label);b.type='button';b.addEventListener('click',fn);return b;};
  const clone=x=>JSON.parse(JSON.stringify(x));
- let plan=null,cache=new Map(),tripId='',selected='',mode='all',active=0,scale=1,pan={x:18,y:18},fitMode=true,pending=null,chat=[],chatBusy=false,chatAbort=null,drag=null,placement=null;
+ let plan=null,cache=new Map(),tripId='',selected='',mode='all',active=0,scale=1,pan={x:18,y:18},fitMode=true,drag=null,placement=null;
  let redrawAfterDrag=false;
  let dragFrame=0,dragPointer=null;
  let view={assistant:true,map:false};try{view={...view,...JSON.parse(localStorage.getItem('roam.workbench.view')||'{}')};}catch{}
@@ -23,7 +23,7 @@
  assistant.setAttribute('aria-label','漫游助手对话');canvas.setAttribute('aria-label','可缩放行程画布');
  const ah=node('header','wb2-pane-head');ah.append(node('strong','','✦ 漫游助手'),button('收起',()=>collapse('assistant')));
  const chatList=node('div','wb2-chat-list'),profile=node('details','wb2-profile'),quick=node('div','wb2-quick'),chatForm=node('form','wb2-chat-form'),input=node('textarea');input.placeholder='告诉我你的想法，例如：带父母出游，第二天少走一点路';input.rows=3;input.maxLength=2000;
- const send=node('button','wb2-send','发送');send.type='submit';const stop=button('停止',()=>chatAbort?.abort(),'wb2-stop');stop.hidden=true;chatForm.append(input,stop,send);assistant.append(ah,profile,chatList,quick,chatForm);
+ const send=node('button','wb2-send','发送');send.type='submit';const stop=node('button','wb2-stop','停止回复');stop.type='button';stop.hidden=true;chatForm.append(input,stop,send);assistant.append(ah,profile,chatList,quick,chatForm);
  const ch=node('header','wb2-canvas-head'),tools=node('div','wb2-zoom-tools'),zoomLabel=node('span','','100%');tools.append(button('−',()=>zoom(scale-.1)),zoomLabel,button('＋',()=>zoom(scale+.1)),button('适合窗口',fit));
  const pendingButton=button('待安排',()=>{pool.hidden=!pool.hidden;},'wb2-pending-button');
  const outingButton=button('途中调整',()=>openOuting(),'wb2-outing');
@@ -342,7 +342,7 @@
  function openOuting(index){
   root.RoamOuting.open(index,active,(next,n)=>{
    if(!C().update(next,'途中调整 · 第 '+n+' 天'))return false;
-   pending=null;invalidateProposals('路线已变更，请重新讨论最新安排。');
+   chat.invalidate('路线已变更，请重新讨论最新安排。');
    active=n-1;revealDay(active);
    C().notify('第 '+n+' 天已更新，可通过「撤销」恢复。');return true;
   });
@@ -351,7 +351,7 @@
   if(budget.open)budget.close();
   root.RoamTripReview.open(day,next=>{
    if(!C().update(next,'行程体检 · 应用调整'))return false;
-   pending=null;invalidateProposals('行程已调整，旧建议已失效。');
+   chat.invalidate('行程已调整，旧建议已失效。');
    C().notify('调整已应用，可用「撤销」恢复上一版。');
    return true;
   });
@@ -405,7 +405,7 @@
  }
  function route(day){const c=cache.get(day.dayNumber);return c?.fingerprint===F.fingerprint(day,plan.settings)?c:null;}
  function textLeg(day,from,to){const cached=route(day)?.legs.find(l=>l.from.key===from.key&&l.to.key===to.key)?.result;const fresh=F.fresh(day,plan.settings);const l=cached||(fresh?day.traffic?.legs?.find(l=>l.fromKey===from.key&&l.toKey===to.key):null);if(!l)return /暂不可用|暂时无法|超时/.test($('#traffic-verification-text')?.textContent||'')?'道路待核实 · 请重查交通':'交通距离重新查询中…';if(l.status==='same')return'同一地点';if(l.status!=='ok')return l.message||'道路待核实 · 可重新查询';return ({drive:'驾车',walk:'步行',public:'公交'})[l.mode]+' '+root.RoamJourneyRouting.distance(l.distanceMeters)+' · '+root.RoamJourneyRouting.duration(l.durationSeconds);}
- function commit(actions,label,onError=msg=>C().notify(msg)){try{const next=E.apply(C().context().plan,actions);const ok=C().update(next,label);if(ok){pending=null;invalidateProposals('路线已手动调整，旧建议已失效。');}return ok;}catch(e){onError('未能移动地点：'+e.message);return false;}}
+ function commit(actions,label,onError=msg=>C().notify(msg)){try{const next=E.apply(C().context().plan,actions);const ok=C().update(next,label);if(ok){chat.invalidate('路线已手动调整，旧建议已失效。');}return ok;}catch(e){onError('未能移动地点：'+e.message);return false;}}
  function daySelection(index,key){active=index;C().setActiveDay(index);selected=key||'';mode='single';if(!view.map)collapse('map');else drawMap();requestAnimationFrame(()=>revealDay(index));for(const c of world.querySelectorAll('.wb2-card'))c.classList.toggle('selected',c.dataset.key===selected);}
  function card(day,entry,index){const n=node('article','wb2-card'+(selected===entry.key?' selected':''));n.tabIndex=0;n.dataset.key=entry.key;n.dataset.day=day.dayNumber;n.draggable=!entry.role;n.title=entry.role?'住宿起终点随入住日期固定，请用“编辑”修改住宿日期':'拖动此卡片调整当天顺序或移动到其他日期';n.style.setProperty('--day',colors[(day.dayNumber-1)%4]);
   const heading=node('div','wb2-card-heading'),photo=entry.spot&&root.RoamAttractionPhotos?.[entry.id];if(photo){const img=node('img');img.src='/'+photo.src;img.alt=photo.subject||entry.name;img.draggable=false;img.loading='lazy';heading.append(img);}const copy=node('div','wb2-card-copy');copy.append(node('small','',entry.type==='personal'?(entry.place.kind==='hotel'?entry.role==='start'?'住宿出发':'返回住宿':entry.place.kind==='restaurant'?'用餐':'地图自选'):entry.spot.zone),node('h3','',entry.name));const t=day.timings?.[entry.key];copy.append(node('span','wb2-time',t?.start?t.start+'—'+t.end:entry.spot?.estimate?entry.spot.estimate.min+'—'+entry.spot.estimate.max+' 分钟 · 游览参考':'停留时间待安排'));const done=day.outing?.completed?.[index]===entry.key;
@@ -479,21 +479,10 @@
  function personalAdded(value,editingId){if(editingId||!placement)return;const p=C().context().plan;if(!p)return;const place=p.settings.personalPlaces.find(x=>x.poiId===value.poiId&&x.fromDay===Number(value.fromDay));if(!place){placement=null;return;}const before=placement.beforeKey;placement=null;commit([{type:'move_personal',placeId:place.id,toDay:place.fromDay,beforeKey:before}],'添加真实地点并更新相邻交通');}
  function drawMap(){if(!plan||!view.map)return;const days=plan.days.map((d,i)=>{const r=route(d);const points=r?.points||entries(d).map(e=>({key:e.key,index:e.indexInDay,name:e.name,poi:e.type==='personal'?e.place:plan.settings.poiBindings?.[e.id]})).filter(x=>x.poi?.coordinates);return{dayNumber:i+1,color:colors[i%4],points,legs:r?.legs||[]};});mapTabs.replaceChildren();mapTabs.append(button('总览',()=>{mode='all';selected='';drawMap();},mode==='all'?'active':''));plan.days.forEach((d,i)=>mapTabs.append(button('Day '+(i+1),()=>{daySelection(i);},mode==='single'&&i===active?'active':'')));legend.replaceChildren();days.forEach(d=>{const b=button('● Day '+d.dayNumber,()=>{active=d.dayNumber-1;mode='single';selected='';drawMap();});b.style.color=d.color;legend.append(b);});mapNote.textContent='道路距离与耗时来自高德查询；缺失路段保留待核实。';root.RoamWorkbenchMap.render(map,{days,mode,activeDay:active+1,activeKey:selected,onMarker(day,key){active=day-1;selected=key;revealDay(active);const card=world.children[active]?.querySelector('[data-key="'+CSS.escape(key)+'"]');if(card){const list=card.parentElement;list.scrollTop=card.offsetTop-list.offsetTop;pan.y=Math.min(18,viewport.clientHeight-((card.getBoundingClientRect().bottom-viewport.getBoundingClientRect().top)-pan.y)-12);transform();}for(const c of world.querySelectorAll('.wb2-card'))c.classList.toggle('selected',c===card);}});}
 
- function invalidateProposals(reason){pending=null;for(const item of chatList.querySelectorAll('.wb2-proposal:not(.inactive)')){item.classList.add('inactive');for(const b of item.querySelectorAll('button'))b.disabled=true;const status=item.querySelector('.wb2-proposal-status');if(status)status.textContent=reason;}}
- function renderSuggestions(values){quick.replaceChildren();chatList.querySelectorAll('.wb2-next-questions').forEach(el=>el.remove());const asked=new Set(chat.filter(m=>m.role==='user').map(m=>m.content.replace(/[\s，。？！?!]/g,'')));const suggestions=values||(!chat.some(m=>m.role==='user')?(plan.days.some(d=>entries(d).length)?['解释一下这'+plan.days.length+'天为什么这样安排','我带父母，想少走路']:['第一次来，推荐哪些景点？','我想轻松一点，怎么安排？']):[]);const shown=suggestions.filter(q=>typeof q==='string'&&q.length<100&&!asked.has(q.replace(/[\s，。？！?!]/g,''))).slice(0,3);if(!shown.length)return;const group=node('div','wb2-next-questions');for(const q of shown)group.append(button(q,()=>{group.remove();input.value=q;chatForm.requestSubmit();}));chatList.append(group);scrollChat();}
-
- function saveChat(){try{localStorage.setItem('roam.chat.'+tripId,JSON.stringify(chat.slice(-80)));}catch{C().notify('聊天记录无法保存，当前对话仍可继续。');}}
- let chatFrame=0;
- function scrollChat(){
-  if(!chatFrame)chatFrame=requestAnimationFrame(()=>{chatFrame=0;chatList.scrollTop=chatList.scrollHeight;});
- }
- function message(role,text){if(role==='user'){quick.replaceChildren();invalidateProposals('你已继续讨论，这份建议已撤下。');}chat.push({role,content:text});saveChat();const bubble=node('div','wb2-message '+role);formatMessage(bubble,text);chatList.append(bubble);scrollChat();return bubble;}
- function formatMessage(bubble,text){for(const line of text.split('\n')){const p=node('p','wb2-chat-line');let value=line.replace(/^#{1,4}\s+/,'').replace(/^[-*]\s+/,'• ');for(const part of value.split(/(\*\*[^*]+\*\*)/g)){if(part.startsWith('**')&&part.endsWith('**'))p.append(node('strong','',part.slice(2,-2)));else p.append(document.createTextNode(part));}if(!value)continue;bubble.append(p);}}
- function loadChat(){chatAbort?.abort();chatBusy=false;pending=null;try{chat=JSON.parse(localStorage.getItem('roam.chat.'+tripId)||'[]');if(!Array.isArray(chat))chat=[];}catch{chat=[];}chatList.replaceChildren();if(!chat.length){const intro=plan.ai?.summary||'告诉我同行的人、喜欢的体验或想调整的地方。我们可以先讨论，确认后再修改路线。';message('assistant',intro);}else for(const m of chat){const bubble=node('div','wb2-message '+m.role);formatMessage(bubble,String(m.content||''));chatList.append(bubble);}scrollChat();}
- function actionLabel(a){const name=A.get(a.stopId)?.name||a.stopId;return a.type==='defer_stop'?'移回待安排：'+name:a.type==='add_stop'?'Day '+a.toDay+' 加入：'+name:a.type==='move_stop'?'移动 '+name+' → Day '+a.toDay:a.type==='reorder_stop'?'调整顺序：'+name:a.type==='profile'?'保存偏好：'+Object.values(a.values).join('、'):a.type==='lock_day'?(a.locked===false?'解锁':'锁定')+' Day '+a.day:a.type==='swap_days'?'交换 Day '+a.dayA+' 与 Day '+a.dayB:'调整 Day '+a.day+'：'+(a.note||a.startTime||'安排');}
- function proposalCard(proposal){invalidateProposals('已被新的建议替代。');pending=proposal;const wrap=node('section','wb2-proposal');wrap.append(node('small','wb2-proposal-status','待确认 · 尚未修改行程'),node('strong','',proposal.summary));const list=node('ul');proposal.actions.forEach(a=>list.append(node('li','',actionLabel(a))));wrap.append(list);const actions=node('div');actions.append(button('预览变化',()=>{world.querySelectorAll('.proposal-mark').forEach(x=>x.classList.remove('proposal-mark'));proposal.actions.forEach(a=>{if(a.stopId)world.querySelector('[data-key="'+CSS.escape(a.stopId)+'"]')?.classList.add('proposal-mark');});}),button('应用修改',()=>{if(pending!==proposal)return;if(E.signature(plan)!==proposal.base){pending=null;wrap.remove();message('assistant','你刚才已编辑路线，这份建议已过期。请让我结合最新路线重新分析。');return;}try{const next=E.apply(plan,proposal.actions,{assistant:true});pending=null;if(C().update(next,'AI：'+proposal.summary)){wrap.remove();message('assistant','已应用这份修改，修改前版本可以从“撤销”或“历史”恢复。');}}catch(e){message('assistant',e.message);}},'primary'),button('继续讨论',()=>{pending=null;wrap.remove();input.focus();}));wrap.append(actions);chatList.append(wrap);scrollChat();}
- async function ask(){const text=input.value.trim();if(!text||chatBusy||!plan)return;input.value='';chatBusy=true;send.disabled=true;stop.hidden=false;const history=chat.slice(-16),base=E.signature(plan),requestTrip=tripId;message('user',text);const loading=node('div','wb2-message assistant loading','正在结合当前路线思考…');chatList.append(loading);scrollChat();chatAbort=new AbortController();const timer=setTimeout(()=>chatAbort.abort(),100000);try{const response=await fetch('/api/ai/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({plan,message:text,history}),signal:chatAbort.signal});let body;try{body=JSON.parse(await response.text());}catch{throw Error('本地聊天服务返回不完整，请稍后重试，当前路线未改变。');}if(!response.ok)throw Error(body.error||'回复失败，请重试。');if(tripId!==requestTrip)return;loading.remove();message('assistant',body.reply);if(body.proposal){if(E.signature(plan)===base)proposalCard(body.proposal);else message('assistant','路线已发生变化，本次建议不再自动应用。请继续讨论最新安排。');}if(body.searches?.length){const row=node('div','wb2-searches');body.searches.forEach(q=>row.append(button('搜索 '+q,()=>search(active,q))));chatList.append(row);}renderSuggestions(body.suggestions||[]);}catch(e){if(tripId===requestTrip){loading.remove();const reason=e.name==='AbortError'?'回复已停止或超时，当前路线没有改变。':/Failed to fetch|fetch failed|NetworkError/i.test(e.message)?'无法连接本地聊天服务，请确认4177页面仍能打开，当前路线未改变。':e.message;message('assistant',reason);const retry=button('重试这条消息',()=>{retry.remove();input.value=text;chatForm.requestSubmit();},'wb2-chat-retry');chatList.append(retry);}}finally{clearTimeout(timer);chatBusy=false;send.disabled=false;stop.hidden=true;}}
- chatForm.addEventListener('submit',event=>{event.preventDefault();ask();});input.addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing){event.preventDefault();chatForm.requestSubmit();}});
+ const chat=root.createWorkbenchChat({
+  node,button,chatList,chatForm,quick,input,send,stop,world,
+  search:q=>search(active,q),context:()=>({plan})
+ });
  function renderProfile(){profile.replaceChildren(node('summary','','这趟旅行的偏好与提醒'));const pairs=Object.entries(plan.profile||{});if(!pairs.length)profile.append(node('p','','还没有补充偏好，可在聊天中告诉我。'));else pairs.forEach(([k,v])=>profile.append(node('p','',({companions:'同行',mobility:'步行',startTime:'出发',transport:'交通',interests:'兴趣',avoid:'避免',notes:'备注'})[k]+'：'+v)));if(plan.lockedDays?.length)profile.append(node('p','','锁定日期：'+plan.lockedDays.map(n=>'Day '+n).join('、')));for(const warning of [...new Set([...(plan.validation?.violations||[]),...(plan.warnings||[])])])profile.append(node('p','wb2-warning',warning));}
  function render(p){if(!p||$('#result-section').hidden)return;const changedTrip=tripId!==(p.tripId||C().context().trip?.id);plan=p;tripId=p.tripId||C().context().trip?.id||p.settings.area;active=Math.min(active,p.days.length-1);for(const [n,c] of cache)if(!p.days[n-1]||c.fingerprint!==F.fingerprint(p.days[n-1],p.settings))cache.delete(n);
   $('#result-title').textContent=C().context().trip?.title||p.title||'我的旅行';const start=p.settings.startDate,end=M.dayDate(start,p.days.length-1);$('#wb-date').textContent=start?start.replaceAll('-','.')+'—'+end.slice(5).replace('-','.'):'日期待定';$('#wb-duration').textContent=p.days.length+'天'+Math.max(0,p.days.length-1)+'晚';$('#wb-undo').disabled=!root.RoamTripLibrary.hasHistory(tripId);
@@ -503,8 +492,8 @@
    if(results.childElementCount)requestAnimationFrame(()=>{results.scrollTop=0;});
    browsing=desktop()&&p.planningMode==='manual'&&!plan.days.some(d=>entries(d).length);
    if(browsing){view.assistant=true;view.map=false;if(shell.classList.contains('map-wide'))fullMap(false);}
-   pan={x:18,y:18};mode='all';active=0;selected='';cache.clear();loadChat();}
-  if(changedTrip||!chat.length)renderSuggestions();
+   pan={x:18,y:18};mode='all';active=0;selected='';cache.clear();chat.load(tripId);}
+  else chat.check();
   renderProfile();renderBoard();
  }
  function setDayRoutes(p,number,points,legs){if(p!==plan)return;cache.set(number,{points,legs,fingerprint:F.fingerprint(p.days[number-1],p.settings)});refreshLegs(number);
