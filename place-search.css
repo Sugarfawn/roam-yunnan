@@ -72,3 +72,23 @@
  .editorial-route .personal-stop-card{padding:16px;gap:12px;flex-wrap:wrap}
  .editorial-route .personal-stop-card .personal-place-item-actions{width:100%;flex-direction:row;justify-content:flex-end}
 }
+
+@media(min-width:951px){
+ .editorial-route .personal-place-dialog.is-binding{padding:20px 28px}
+ .is-binding .place-query-form>label:first-child,.personal-place-dialog.is-binding .eyebrow{display:none}
+ .editorial-route .personal-place-dialog.is-binding h2{font-size:23px;margin:0 36px 3px 0}
+ .editorial-route .personal-place-dialog.is-binding .place-search-intro{font-size:13px;color:#52684d;margin-bottom:8px}
+ .is-binding .place-query-form input{margin-top:2px;font-size:14px}
+ .editorial-route .is-binding .place-search-status{font-size:13px;color:#805829;margin:8px 0}
+ .is-binding .place-search-layout{height:clamp(165px,calc(100dvh - 388px),380px)}
+ .is-binding .place-search-map{height:100%}
+ .is-binding .place-result{padding:10px 14px}
+ .is-binding .place-result-copy strong{font-weight:500;font-size:14px}
+ .is-binding .place-result-copy small{margin-top:2px;color:#5d7059;font-size:12px}
+ .is-binding .place-result.is-selected{background:#dce9d6;box-shadow:inset 3px 0 #43614a}
+ .is-binding .place-confirm:not([hidden]){display:grid;grid-template-columns:1fr auto;gap:2px 18px;margin-top:12px;padding:11px 14px}
+ .is-binding .place-confirm h3{font-size:16px;margin:0}
+ .is-binding .place-confirm p,.is-binding .place-confirm #place-coordinate-note{font-size:12px;line-height:1.65;margin:0;color:#51684d}
+ .is-binding .place-assignment{grid-column:2;grid-row:1/4;align-self:center;margin-top:0}
+ .editorial-route .personal-place-dialog.is-binding .place-service-note{color:#5f7157;font-size:11px;margin-top:8px}
+}

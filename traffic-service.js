@@ -17,7 +17,7 @@
     const legs=[];
     for(let i=0;i<list.length-1;i++){
       guard(signal);const from=list[i],to=list[i+1],a=points.find(p=>p.key===from.key)?.poi,b=points.find(p=>p.key===to.key)?.poi,mode=settings.legModes?.[F.legKey(day,from,to)];
-      const result=await wait(mode?J.route(a,b,mode):J.recommend(a,b,settings.transport),signal);guard(signal);legs.push({from,to,result});
+      const result=await wait(mode?J.route(a,b,mode):J.recommend(a,b,settings.transport,settings.aiProfile?.mobility==='easy'),signal);guard(signal);legs.push({from,to,result});
     }
     return{dayNumber:day.dayNumber,bindings:settings.poiBindings,traffic:F.evidence(day,settings,legs),points,legs};
   }

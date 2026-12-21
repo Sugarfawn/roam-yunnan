@@ -48,6 +48,7 @@
       const spot=root.RoamAttractions?.get(id);if(!spot||!p)continue;
       const candidate=normalize([{...p,kind:'other',fromDay:1,toDay:1,slot:'afternoon'}])[0];
       if(!candidate||candidate.area!==spot.area||!['exact-name','user-confirmed'].includes(p.match))continue;
+      if(p.match==='exact-name'&&root.RoamJourneyRouting?.matches&&!root.RoamJourneyRouting.matches(spot,candidate))continue;
       out[id]={provider:'amap',poiId:candidate.poiId,name:candidate.name,address:candidate.address,city:candidate.city,adcode:candidate.adcode,area:candidate.area,coordinates:candidate.coordinates,coordinateSystem:'GCJ-02',locationRole:'provider-poi-reference',match:p.match,queriedAt:clean(p.queriedAt,35)};
     }return out;
   }

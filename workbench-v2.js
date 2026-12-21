@@ -105,16 +105,41 @@
  focusCopy.append(focusMeta,focusName,focusNote);
  const controlsRow=node('div','wb2-route-controls');
  const back=button('← 上一站',()=>stepStop(-1)),forward=button('下一站 →',()=>stepStop(1));
- const bind=button('确认位置',()=>{
-  const key=bind.dataset.stop;
-  if(!key)return;
-  world.children[active]?.querySelector('[data-key="'+CSS.escape(key)+'"] .wb2-bind')?.click();
+ function choosePosition(spot){
+  if(!spot)return;
+  const currentTrip=tripId;
+  root.RoamPlaceSearch.bind(spot,poi=>{
+   if(currentTrip!==tripId)return;
+   const next=clone(plan),day=next.days.find(d=>d.stops.includes(spot.id));
+   if(!day)return;
+   const bindings=root.RoamPersonalPlaces.normalizeBindings({...next.settings.poiBindings,[spot.id]:poi});
+   if(!bindings[spot.id]){C().notify('位置与景点地区不符，请重新选择。');return;}
+   next.settings.poiBindings=bindings;delete day.traffic;
+   C().update(next,'确认地图位置：'+spot.name);
+  });
+ }
+ const bind=button('确认位置',()=>choosePosition(A.get(bind.dataset.stop)));
+ const modeField=node('label','wb2-leg-mode'),transport=node('select');
+ modeField.append(node('span','','本段交通'),transport);
+ for(const [value,label] of [['','跟随行程'],['walk','步行'],['drive','驾车'],['public','公交']]){
+  transport.add(new Option(label,value));
+ }
+ modeField.hidden=true;
+ transport.addEventListener('change',()=>{
+  const next=clone(plan),day=next.days[active],list=F.entries(day,next.settings);
+  const i=list.findIndex(e=>e.key===selected);
+  if(i<0||!selectedTo||list[i+1]?.key!==selectedTo)return;
+  const key=F.legKey(day,list[i],list[i+1]);
+  const modes={...next.settings.legModes};
+  if(transport.value)modes[key]=transport.value;else delete modes[key];
+  next.settings.legModes=modes;delete day.traffic;
+  if(!C().update(next,'调整交通：'+list[i].name+' → '+list[i+1].name))scheduleMap();
  });
  const seeCard=button('查看卡片',()=>{
   if(shell.classList.contains('map-wide'))fullMap(false);
   revealSelection(true);
  });
- controlsRow.append(back,seeCard,bind,forward);focusBox.append(focusCopy,controlsRow);
+ controlsRow.append(back,seeCard,bind,forward);focusBox.append(focusCopy,modeField,controlsRow);
  let selectedTo='',listMode=false,stopListKey='',mapDraw=0,focusRequest=0;
  const listToggle=button('站点列表',()=>{
   listMode=!listMode;showMapState();
@@ -423,7 +448,7 @@
   const badge=column.querySelector('.wb2-summary');
   if(!badge)return;
   const list=entries(day),a=F.assess(plan,day);
-  const road=a.totalLegs?(a.missingLegs?a.missingLegs+' 段待核实':'路上 '+minutes(a.roadMinutes)):'';
+  const road=a.totalLegs?(a.missingLegs?a.missingLegs+' 段待核实':a.accessLegs?'接驳待核实':'路上 '+minutes(a.roadMinutes)):'';
   const tag=a.status==='over'||a.status==='tight'?a.label:'时间明细';
   const label=a.status==='transfer'?'转场待核实':!list.length?'还没有安排':'共 '+list.length+' 站';
   const text=[label,road].filter(Boolean).join(' · ');
@@ -441,8 +466,20 @@
   },'wb2-summary');
   b.append(node('span'),node('strong'));return b;
  }
- function route(day){const c=cache.get(day.dayNumber);return c?.fingerprint===F.fingerprint(day,plan.settings)?c:null;}
- function textLeg(day,from,to){const cached=route(day)?.legs.find(l=>l.from.key===from.key&&l.to.key===to.key)?.result;const fresh=F.fresh(day,plan.settings);const l=cached||(fresh?day.traffic?.legs?.find(l=>l.fromKey===from.key&&l.toKey===to.key):null);if(!l)return /暂不可用|暂时无法|超时/.test($('#traffic-verification-text')?.textContent||'')?'道路待核实 · 请重查交通':'交通距离重新查询中…';if(l.status==='same')return'同一地点';if(l.status!=='ok')return l.message||'道路待核实 · 可重新查询';return ({drive:'驾车',walk:'步行',public:'公交'})[l.mode]+' '+root.RoamJourneyRouting.distance(l.distanceMeters)+' · '+root.RoamJourneyRouting.duration(l.durationSeconds);}
+ function route(day){const c=cache.get(day.dayNumber);return c&&Date.now()-c.loadedAt<F.TTL&&c.fingerprint===F.fingerprint(day,plan.settings)?c:null;}
+ function textLeg(day,from,to){
+  const cached=route(day)?.legs.find(l=>l.from.key===from.key&&l.to.key===to.key)?.result;
+  const record=F.fresh(day,plan.settings)?day.traffic?.legs?.find(l=>l.fromKey===from.key&&l.toKey===to.key):null;
+  const leg=cached||record;
+  if(!leg)return /暂不可用|暂时无法|超时/.test($('#traffic-verification-text')?.textContent||'')?'道路待核实 · 请重查交通':'交通距离重新查询中…';
+  if(leg.status==='missing')return '请先确认两站的地图位置';
+  if(!['same','ok'].includes(leg.status))return leg.message||'道路待核实 · 可重新查询';
+  if(!cached&&!F.verifiedLegs(day,plan.settings).includes(record))return '交通记录待核实 · 请重查';
+  if(leg.queriedAt&&Date.now()-Date.parse(leg.queriedAt)>=F.TTL)return '交通记录已过期 · 请重查';
+  if(leg.status==='same')return '同一地点';
+  const label=({drive:'驾车',walk:'步行',public:'公交'})[leg.mode];
+  return label+' '+root.RoamJourneyRouting.distance(leg.distanceMeters)+' · '+root.RoamJourneyRouting.duration(leg.durationSeconds)+(leg.needsAccess?' · 接驳待核实':'');
+ }
  function commit(actions,label,onError=msg=>C().notify(msg)){try{const next=E.apply(C().context().plan,actions);const ok=C().update(next,label);if(ok){chat.invalidate('路线已手动调整，旧建议已失效。');}return ok;}catch(e){onError('未能移动地点：'+e.message);return false;}}
  function currentCard(){
   return selected?world.children[active]?.querySelector('[data-key="'+CSS.escape(selected)+'"]'):null;
@@ -532,7 +569,7 @@
     move.setAttribute('aria-haspopup','dialog');move.title='移到其他日期或待安排';actions.append(move);
    }else actions.append(button('待安排',()=>commit([{type:'defer_stop',stopId:entry.id}],'移回待安排')));
   }else actions.append(button('编辑',()=>root.RoamPlaceSearch.edit(entry.place)),button('移除',()=>C().actions.removePersonal(entry.place.id)));
-  if(entry.type==='attraction'&&!plan.settings.poiBindings?.[entry.id])actions.append(button('确认位置',()=>root.RoamPlaceSearch.bind(entry.spot,poi=>{const next=clone(plan);next.settings.poiBindings=root.RoamPersonalPlaces.normalizeBindings({...next.settings.poiBindings,[entry.id]:poi});delete next.days[day.dayNumber-1].traffic;C().update(next,'确认地图位置：'+entry.name);}), 'wb2-bind'));
+  if(entry.type==='attraction'&&!plan.settings.poiBindings?.[entry.id])actions.append(button('确认位置',()=>choosePosition(entry.spot),'wb2-bind'));
   n.setAttribute('aria-label',entry.name+'，按回车在地图查看');
   n.addEventListener('keydown',event=>{
    if(event.target===n&&(event.key==='Enter'||event.key===' ')){
@@ -664,19 +701,29 @@
   focusName.textContent=entry?entry.name+(dest?' → '+dest.name:''):count?'已定位 '+located+' / '+count+' 站':'还没有安排地点';
   if(dest){
    focusNote.textContent=missing?missing.name+'的位置待确认，暂时无法显示该路段。':textLeg(plan.days[active],entry,dest);
+   if(focusNote.textContent.endsWith('接驳待核实'))focusNote.textContent+='，路线端点距标记超过 300 米。';
   }else if(entry){
    const current=plan.days[active],time=current.timings?.[selected]?.start,next=day.list[index+1];
-   let note=point?'已定位':'待确认位置，暂未在图上标出';
+   let note=point?'已定位':root.RoamJourneyRouting.issue(entry.id)||'待确认位置，暂未在图上标出';
    if(point&&next){
     const traffic=day.points.some(p=>p.key===next.key)?textLeg(current,entry,next):'下一站待定位';
     note='下一站 '+next.name+' · '+traffic;
    }else if(point)note='当天最后一站';
-   focusNote.textContent=[time&&'计划 '+time,point&&point.poi.name!==entry.name&&point.poi.name,note].filter(Boolean).join(' · ');
+   const source=point?.poi.match==='user-confirmed'?'手动确认':point?.poi.match==='exact-name'?'自动匹配':'';
+   const location=source?source+' · '+point.poi.name:'';
+   focusNote.textContent=[location,[time&&'计划 '+time,note].filter(Boolean).join(' · ')].filter(Boolean).join('\n');
   }else focusNote.textContent=count?'点击站点或行程卡片查看详情，点击两站间的交通查看路段。':'添加地点后可在这里查看路线。';
   controlsRow.hidden=!entry;
   back.textContent=dest?'← 上一段':'← 上一站';forward.textContent=dest?'下一段 →':'下一站 →';
   back.disabled=index<=0;forward.disabled=index>=day.list.length-(dest?2:1);
-  bind.hidden=!missing;bind.dataset.stop=missing?.key||'';
+  const editable=missing||(!dest&&entry?.type==='attraction'?entry:null);
+  bind.hidden=!editable;bind.dataset.stop=editable?.id||'';
+  bind.textContent=missing?'确认位置':'重选位置';
+  modeField.hidden=!dest||!!missing;
+  if(dest){
+   transport.options[0].textContent='跟随行程 · '+({drive:'驾车',public:'公交',undecided:'智能推荐'})[plan.settings.transport];
+   transport.value=plan.settings.legModes?.[F.legKey(plan.days[active],entry,dest)]||'';
+  }
   showMapState();
  }
  function drawMap(){
@@ -712,7 +759,7 @@
   else chat.check();
   renderProfile();renderBoard();
  }
- function setDayRoutes(p,number,points,legs){if(p!==plan)return;cache.set(number,{points,legs,fingerprint:F.fingerprint(p.days[number-1],p.settings)});refreshLegs(number);
+ function setDayRoutes(p,number,points,legs){if(p!==plan)return;cache.set(number,{points,legs,loadedAt:Date.now(),fingerprint:F.fingerprint(p.days[number-1],p.settings)});refreshLegs(number);
   if(!drag&&world.children[number-1])world.children[number-1]._key=columnKey(p.days[number-1]);
   markRisks();root.RoamTripReview.refresh(number);
   if(mode==='all'||active===number-1)scheduleMap();}

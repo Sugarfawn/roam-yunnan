@@ -21,7 +21,7 @@
     const coordinates=location&&typeof location.getLng==='function'?[location.getLng(),location.getLat()]:null;
     const adcode=String(value?.adcode||'');
     if(!value?.id||!value?.name||!coordinates?.every(Number.isFinite))return null;
-    return{provider:'amap',poiId:String(value.id),name:String(value.name),address:typeof value.address==='string'?value.address:'',city:typeof value.cityname==='string'?value.cityname:'',adcode,coordinates,coordinateSystem:'GCJ-02'};
+    return{provider:'amap',poiId:String(value.id),name:String(value.name),category:typeof value.type==='string'?value.type:'',address:typeof value.address==='string'?value.address:'',city:typeof value.cityname==='string'?value.cityname:'',adcode,coordinates,coordinateSystem:'GCJ-02'};
   }
   async function search(keyword,area,kind){
     const AMap=await load();

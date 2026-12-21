@@ -15,7 +15,7 @@
     if(leg.status==='same')return '同一地点';
     const mode={drive:'驾车',public:'公交',walk:'步行'}[leg.mode];
     const distance=leg.distanceMeters>=1000?(leg.distanceMeters/1000).toFixed(1)+' 公里':Math.round(leg.distanceMeters)+' 米';
-    return join([mode,distance,'约 '+Math.max(1,Math.ceil(leg.durationSeconds/60))+' 分钟']);
+    return join([mode,distance,'约 '+Math.max(1,Math.ceil(leg.durationSeconds/60))+' 分钟',leg.needsAccess?'另需核对接驳':'']);
   }
   function itinerary(plan,options){
     const s=plan.settings;

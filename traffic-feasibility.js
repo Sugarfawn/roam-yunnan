@@ -10,7 +10,7 @@
   }
   function fingerprint(day,settings){
     const list=entries(day,settings),keys=list.slice(0,-1).map((e,i)=>legKey(day,e,list[i+1]));
-    return JSON.stringify([day.dayNumber,day.type,day.area,day.stops,settings.days,settings.pace,settings.transport,
+    return JSON.stringify([day.dayNumber,day.type,day.area,day.stops,settings.days,settings.pace,settings.transport,settings.aiProfile?.mobility==='easy',
       settings.arrivalWindow,settings.departureWindow,settings.arrivalTime,settings.departureTime,
       day.timings||{},day.entryOrder||[],day.startTime||'',root.RoamPersonalPlaces.forDay(settings,day.dayNumber),day.stops.map(id=>settings.poiBindings?.[id]||null),keys.map(k=>settings.legModes?.[k]||null)]);
   }
@@ -21,6 +21,7 @@
   function evidence(day,settings,legs,now=Date.now()){
     return{version:1,fingerprint:fingerprint(day,settings),queriedAt:new Date(now).toISOString(),legs:legs.map(l=>({
       key:legKey(day,l.from,l.to),fromKey:l.from.key,toKey:l.to.key,status:l.result?.status||'unavailable',mode:l.result?.mode||settings.transport,
+      needsAccess:l.result?.needsAccess===true,message:typeof l.result?.message==='string'?l.result.message.slice(0,120):'',
       source:l.result?.source||null,durationSeconds:Number.isFinite(l.result?.durationSeconds)?l.result.durationSeconds:null,
       distanceMeters:Number.isFinite(l.result?.distanceMeters)?l.result.distanceMeters:null,queriedAt:l.result?.queriedAt||null
     }))};
@@ -29,9 +30,22 @@
     const hasEvidence=fresh(day,s,now),stored=day.traffic,expected=list.slice(0,-1).map((e,i)=>legKey(day,e,list[i+1]));
     // Never accept an unrelated, duplicated, negative or unproven road result from storage.
     const records=hasEvidence&&Array.isArray(stored.legs)?stored.legs:[];
-    const valid=expected.map(key=>records.filter(l=>l.key===key)).filter(rows=>rows.length===1).map(rows=>rows[0]).filter(l=>Number.isFinite(Date.parse(l.queriedAt))&&now>=Date.parse(l.queriedAt)&&now-Date.parse(l.queriedAt)<TTL).filter(l=>
-      (l.status==='same'&&l.source==='same-poi'&&l.durationSeconds===0&&l.distanceMeters===0)||
-      (l.status==='ok'&&({drive:'AMap.Driving',walk:'AMap.Walking',public:'AMap.Transfer'})[l.mode]===l.source&&Number.isFinite(l.durationSeconds)&&l.durationSeconds>=0&&Number.isFinite(l.distanceMeters)&&l.distanceMeters>=0));
+    const valid=[];
+    for(const [i,key] of expected.entries()){
+      const rows=records.filter(l=>l?.key===key);
+      if(rows.length!==1)continue;
+      const l=rows[0],from=list[i],to=list[i+1],age=now-Date.parse(l.queriedAt);
+      if(l.fromKey!==from.key||l.toKey!==to.key||!Number.isFinite(age)||age<0||age>=TTL)continue;
+      const requested=s.legModes?.[key]||s.transport;
+      if(requested&&requested!=='undecided'&&requested!==l.mode)continue;
+      if(l.status==='same'){
+        const poi=e=>e.type==='personal'?e.place:s.poiBindings?.[e.id];
+        const a=poi(from),b=poi(to);
+        if(a?.poiId&&a.poiId===b?.poiId&&a.coordinates?.length===2&&a.coordinates.every((v,j)=>v===b.coordinates?.[j])&&
+           l.source==='same-poi'&&l.durationSeconds===0&&l.distanceMeters===0)valid.push(l);
+      }else if(l.status==='ok'&&l.source&&({drive:'AMap.Driving',walk:'AMap.Walking',public:'AMap.Transfer'})[l.mode]===l.source&&
+        Number.isFinite(l.durationSeconds)&&l.durationSeconds>0&&Number.isFinite(l.distanceMeters)&&l.distanceMeters>0)valid.push(l);
+    }
     return valid;
   }
   function assess(plan,day,now=Date.now()){
@@ -40,6 +54,7 @@
     if(!list.length)return{status:'empty',label:'留白休息',notes:[],suggestions:[]};
     const hasEvidence=fresh(day,s,now),stored=day.traffic,expected=list.slice(0,-1);
     const valid=verifiedLegs(day,s,list,now);
+    const accessLegs=valid.filter(l=>l.needsAccess).length;
     const roadMinutes=Math.ceil(valid.reduce((sum,l)=>sum+l.durationSeconds,0)/60),missingLegs=expected.length-valid.length;
     const places=root.RoamPersonalPlaces.forDay(s,day.dayNumber),restaurants=places.filter(p=>p.kind==='restaurant');
     const lunch=restaurants.filter(p=>p.slot==='lunch').length,dinner=restaurants.filter(p=>p.slot==='dinner').length;
@@ -49,7 +64,7 @@
     let visitMin=base.visitMin,visitMax=base.visitMax;for(const id of day.stops){const time=day.timings?.[id],estimate=root.RoamAttractions.get(id).estimate;if(time?.start&&time?.end&&time.end>time.start){const m=t=>Number(t.slice(0,2))*60+Number(t.slice(3)),duration=m(time.end)-m(time.start);visitMin+=duration-(estimate?.min||0);visitMax+=duration-(estimate?.max||0);}}
     const minimumMinutes=visitMin+mealMinutes+restMinutes+bufferMinutes+roadMinutes,maximumMinutes=visitMax+mealMinutes+restMinutes+bufferMinutes+roadMinutes;
     const internalTransportUnknown=day.stops.some(id=>root.RoamAttractions.get(id).kind.some(k=>['hike','dedicated'].includes(k)));
-    const usableMinutes=base.usableMinutes,complete=hasEvidence&&!missingLegs&&!unknownStops&&!missingHotel&&!internalTransportUnknown;
+    const usableMinutes=base.usableMinutes,complete=hasEvidence&&!accessLegs&&!missingLegs&&!unknownStops&&!missingHotel&&!internalTransportUnknown;
     const status=minimumMinutes>usableMinutes?'over':maximumMinutes>usableMinutes?'tight':!hasEvidence?'pending':!complete?'partial':'within';
     const labels={over:'安排过满',tight:'时间偏紧',pending:'交通待核验',partial:'部分信息待补',within:'当前估算可安排'};
     const notes=[];
@@ -58,12 +73,13 @@
     if(s.transport==='undecided')notes.push('交通方式暂未决定，按已查的建议方式估算；确定方式后请重新核验。');
     if(!hasEvidence)notes.push(stored?'交通记录已过期或行程已改变，需要重新查询。':'还未完成交通查询，不能判断完整行程可行。');
     if(hasEvidence&&missingLegs)notes.push(`${missingLegs} 段交通未查到，未将未知耗时当作零。`);
+    if(accessLegs)notes.push(accessLegs+' 段路线的起点或终点距地图标记超过 300 米，已计入查到的路段时间，请另留接驳时间。');
     if(missingHotel)notes.push('未提供酒店起终点，住宿往返接驳尚未计入。');
     if(unknownStops)notes.push(`${unknownStops} 个景点 / 自选地点缺少停留时长，合计仅含已知部分。`);
     if(restaurants.length)notes.push('每处餐厅按 60 分钟编辑预留，替代对应基础餐段；不是营业或上餐时间承诺。');
     if(day.stops.some(id=>root.RoamAttractions.get(id).kind.some(k=>['highland','hike','dedicated'].includes(k))))notes.push('园内接驳、索道、排队和徒步条件未完成核实，仍需按官方安排预留。');
     notes.push('游览、用餐、休息与 30 分钟机动为编排估算；交通为高德当前查询，均非出行保证。');
-    return{status,label:labels[status],hasEvidence,complete,knownLegs:valid.length,totalLegs:expected.length,missingLegs,roadMinutes,
+    return{status,label:labels[status],hasEvidence,complete,knownLegs:valid.length,accessLegs,totalLegs:expected.length,missingLegs,roadMinutes,
       visitMin,visitMax,mealMinutes,restMinutes,bufferMinutes,minimumMinutes,maximumMinutes,usableMinutes,unknownStops,missingHotel,notes,
       internalTransportUnknown,checkedAt:hasEvidence?stored.queriedAt:null};
   }

@@ -281,3 +281,8 @@
  .wb2-route-focus{padding:10px}
  .wb2-route-controls button{padding:8px 6px;font-size:12px}
 }
+
+.wb2-route-copy p{white-space:pre-line}
+.wb2-leg-mode{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:9px;color:#49644e;font-size:13px}
+.wb2-leg-mode select{padding:6px 10px;background:#f8faf3;border:1px solid #c8d6c1;border-radius:6px;color:#294e35;font:inherit;cursor:pointer}
+.wb2-leg-mode select:focus-visible{outline:2px solid #426848;outline-offset:2px}
