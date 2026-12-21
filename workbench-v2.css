@@ -227,3 +227,57 @@
  .wb2-diff p:last-child{color:#1f593b}
  .wb2-diff p:last-child span:first-child{background:#d4e9d2}
 }
+
+/* The itinerary remains navigable while road data or the basemap is unavailable. */
+.wb2-map-stage{flex:1;min-height:0;position:relative;background:#f7f8f2}
+.wb2-map-stage>.wb2-map,.wb2-stop-list{position:absolute;inset:0}
+.wb2-map-stage .wb-map-canvas{min-height:0}
+.wb2-map-stage.show-stops .wb2-map{visibility:hidden}
+.wb2-map-stage:not(.show-stops) .wb2-stop-list{display:none}
+.wb2-map-panel [hidden]{display:none!important}
+.wb2-map-panel .wb2-pane-head{padding-inline:14px}
+.wb2-map-panel .wb2-pane-head strong{margin-right:auto;white-space:nowrap}
+.wb2-map-panel .wb2-pane-head button{white-space:nowrap;padding:4px 7px}
+.wb2-map-panel .wb2-list-toggle[aria-pressed=true]{background:#dcebd9;color:#244b30}
+.wb2-map-panel .wb2-map-tabs{padding:8px 12px;border-bottom:1px solid #e0e6db;gap:5px}
+.wb2-map-tabs button{display:flex;align-items:center;gap:5px;padding:6px 9px;font-size:13px;flex:none}
+.wb2-map-tabs button:not(:first-child):before{content:"";background:var(--day);height:8px;width:8px;border-radius:50%}
+.wb2-map-tabs button.active{font-weight:600;background:#e5eddf;color:#1d492f}
+.wb2-map-status{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 14px;background:#fcf3e1;color:#785429;line-height:1.6;font-size:13px}
+.wb2-map-status button{font-size:12px;white-space:nowrap;padding:6px 9px;border:1px solid #dcc89c;border-radius:6px;color:inherit;background:#fff9ef}
+.wb2-stop-list{overflow:auto;scrollbar-width:thin;padding:6px 14px 16px;overscroll-behavior:contain}
+.wb2-stop-list section{max-width:760px;margin:auto}
+.wb2-stop-list h3{font-weight:500;font-size:13px;color:#53664f;margin:14px 2px 9px}
+.wb2-stop-list p{font-size:13px;color:#62755f}
+.wb2-stop-list button{display:flex;align-items:center;gap:10px;background:#fffefb;border:1px solid #e0e6dc;border-radius:8px;color:#2c4c37;padding:11px 12px;margin:5px 0;width:100%;text-align:left}
+.wb2-stop-list strong{font-size:14px;font-weight:500;flex:1}
+.wb2-stop-list span{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--day);color:white;font:600 13px Arial}
+.wb2-stop-list small{font-size:12px;color:#527454}
+.wb2-stop-list .unbound{color:#8c6028}
+.wb2-stop-list button:hover,.wb2-stop-list button[aria-current=step],.wb2-stop-list .leg-end{background:#eaf1e5;border-color:var(--day)}
+.wb2-route-focus{padding:13px 16px 15px;background:#fffef9;border-top:1px solid #dce5d7;max-height:42%;overflow:auto;flex:none}
+.wb2-route-copy{display:grid;gap:4px;overflow-wrap:anywhere}
+.wb2-route-copy small{font-size:12px;color:#576e51}
+.wb2-route-copy strong{font-size:16px;color:#244832;font-weight:600;border-left:3px solid var(--day);padding-left:8px}
+.wb2-route-copy p{font-size:13px;line-height:1.6;color:#596d53;margin:0}
+.wb2-route-controls{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.wb2-route-controls button{background:#eef3e9;border:0;color:#365d40;border-radius:6px;padding:8px 9px;font-size:13px}
+.wb2-route-controls button:nth-child(2){background:#355c44;color:white}
+.wb2-route-controls button:hover:enabled{box-shadow:inset 0 0 0 1px #59775c}
+.wb2-route-controls button:disabled{opacity:.48;cursor:default}
+.wb2-route-controls button:last-child{margin-left:auto}
+.wb2-day.map-day .wb2-day-head{box-shadow:0 0 0 1px var(--day)}
+.wb2-day .wb2-card:is(.selected,.leg-end){border:1px solid var(--day);box-shadow:0 0 0 2px var(--day);background:#f6faf1;padding:12px}
+.wb2-day .wb2-leg.selected{color:#fff;background:var(--day)}
+.wb2-day .wb2-leg.selected:before{color:white}
+.wb2-map .wb-map-marker{height:31px;min-width:31px;border-radius:18px;border:2px solid #fffef3!important;padding:0 7px}
+.wb2-map .wb-map-marker strong{font:600 12px/1 Arial,sans-serif}
+.wb2-map .wb-map-marker.is-active{box-shadow:0 0 0 4px #eebd5b,0 2px 10px #1c321f77}
+.wb2-map-panel{container-type:inline-size}
+@container(max-width:390px){
+ .wb2-map-panel .wb2-pane-head{gap:4px;padding-inline:9px}
+ .wb2-map-panel .wb2-map-tabs{padding-inline:8px;gap:3px}
+ .wb2-map-tabs button{padding-inline:6px;font-size:12px}
+ .wb2-route-focus{padding:10px}
+ .wb2-route-controls button{padding:8px 6px;font-size:12px}
+}
