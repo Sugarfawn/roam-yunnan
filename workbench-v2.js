@@ -402,6 +402,14 @@
   return (h?h+'小时':'')+(m||!h?m+'分钟':'');
  }
  function spanTime(low,high){return low===high?minutes(low):minutes(low)+' – '+minutes(high);}
+ function openWeather(index){
+  root.RoamTripWeather.open(index,(next,n)=>{
+   if(!C().update(next,'天气调整 · 第 '+n+' 天'))return false;
+   chat.invalidate('已根据天气调整，请按最新行程重新讨论。');
+   if(view.map)daySelection(n-1);else{active=n-1;revealDay(active);}
+   C().notify('行程已调整，可通过「撤销」恢复。');return true;
+  });
+ }
  function openOptimizer(){
   root.RoamRouteOptimizer.open(active,(next,n)=>{
    if(!C().update(next,'优化路线 · 第 '+n+' 天'))return false;
@@ -609,6 +617,7 @@
    const old=previous[i];
    if(old&&old._key===keys[i]){refreshLegs(i+1);return;}
    const column=node('section','wb2-day');column._trip=tripId;column._key=keys[i];column.style.setProperty('--day',colors[i%4]);const head=node('header','wb2-day-head'),date=M.dayDate(plan.settings.startDate,i);const row=node('div','wb2-day-date');row.append(button(date?date.slice(5).replace('-','.'):'Day '+(i+1),()=>daySelection(i),'wb2-date-badge'),node('span','',date?weekday.format(new Date(date+'T12:00:00')):'第 '+(i+1)+' 天'),button(plan.lockedDays?.includes(i+1)?'已锁定':'锁定',()=>commit([{type:'lock_day',day:i+1,locked:!plan.lockedDays?.includes(i+1)}],'修改日期锁定'),'wb2-lock'));
+   if(day.type!=='transfer')row.lastChild.before(button('查看天气',()=>openWeather(i),'tw-launch'));
    head.append(row,node('h3','',plan.planningMode==='manual'&&entries(day).length?entries(day).slice(0,2).map(e=>e.name).join(' · '):day.theme||day.zone||'自由安排'));const ai=plan.ai?.dayNotes?.find(n=>n.dayNumber===i+1);const explanation=node('details','wb2-day-reason');explanation.append(node('summary','','安排理由与提醒'),node('p','',ai?.reason||day.why||'按自己的节奏安排。'));if(ai?.tips?.length)ai.tips.forEach(t=>explanation.append(node('p','',t)));if(ai?.alternative)explanation.append(node('p','','备选：'+ai.alternative));head.append(daySummary(day));
    if(day.outing){
     const progress=button('',()=>openOuting(i),'wb2-progress');
@@ -619,7 +628,7 @@
    if(old?._trip===tripId&&old.querySelector('.wb2-day-reason').open)explanation.open=true;
    if(old)old.replaceWith(column);else world.append(column);
   });
-  reconcileSelection();if(view.map)markSelection();markRisks();renderPool();updateJump();
+  reconcileSelection();if(view.map)markSelection();markRisks();renderPool();updateJump();root.RoamTripWeather.sync(plan,world);
   updateLayout();
  }
  function renderPool(){const current=C().context().plan;if(!current)return;plan=current;pool.replaceChildren();const assigned=new Set(plan.days.flatMap(d=>d.stops)),ids=[...new Set([...plan.settings.selected,...plan.unassigned])].filter(id=>!assigned.has(id));pendingButton.textContent=ids.length?'待安排 · '+ids.length:'待安排';
@@ -770,7 +779,7 @@
  }
  function setDayRoutes(p,number,points,legs){if(p!==plan)return;cache.set(number,{points,legs,loadedAt:Date.now(),fingerprint:F.fingerprint(p.days[number-1],p.settings)});refreshLegs(number);
   if(!drag&&world.children[number-1])world.children[number-1]._key=columnKey(p.days[number-1]);
-  markRisks();root.RoamTripReview.refresh(number);
+  markRisks();root.RoamTripReview.refresh(number);root.RoamTripWeather.sync(p,world);
   if(mode==='all'||active===number-1)scheduleMap();}
  let mapFrame=0;
  function scheduleMap(){

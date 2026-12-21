@@ -36,7 +36,7 @@
     if(spot.area==='erhai')return '532901';
     if(spot.area==='meili')return '533422';
     if(spot.area==='shangri')return '533401';
-    if(spot.area==='banna')return spot.id==='banna-gasa'?'532801':'532823';
+    if(spot.area==='banna')return ['banna-gasa','banna-menghai'].includes(spot.id)?'532801':'532823';
     if(spot.area==='yulong')return ['lijiang-old-city','lijiang-black-dragon','lijiang-shuhe'].includes(spot.id)?'530702':'530721';
   }
   function matches(spot,row){
@@ -138,5 +138,5 @@
   }
   const distance=n=>n>=1000?(n/1000).toFixed(1)+' 公里':Math.ceil(n)+' 米';
   const duration=n=>{const min=Math.max(1,Math.ceil(n/60));return min>=60?Math.floor(min/60)+'小时'+(min%60?min%60+'分钟':''):min+'分钟';};
-  root.RoamJourneyRouting=Object.freeze({resolveSpot,route,recommend,queries,matches,issue:id=>issues.get(id),distance,duration,clear(){routes.clear();lookups.clear();issues.clear();}});
+  root.RoamJourneyRouting=Object.freeze({resolveSpot,route,recommend,queries,matches,district,issue:id=>issues.get(id),distance,duration,clear(){routes.clear();lookups.clear();issues.clear();}});
 })(window);
