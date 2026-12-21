@@ -56,7 +56,9 @@
   const personalBody=make('div','wizard-scroll');personalBody.append(personal,stayHint);
   const personalFooter=make('div','wizard-footer'),personalBack=make('button','planner-step-back','← 返回选择景点'),personalNext=make('button','gold-button','下一步 · 规划设置 →');personalBack.type=personalNext.type='button';personalBack.id='back-to-spots';personalNext.id='continue-to-settings';personalFooter.append(personalBack,personalNext);personalStep.append(personalBody,personalFooter);
   const back=make('button','planner-step-back','← 返回调整地点');back.type='button';back.id='back-to-places';
-  const submit=make('div','planner-submit-bar');submit.append($('.generation-note'),$('#generate-plan'));
+  const compare=make('button','pc-open','对比三种玩法');
+  compare.type='button';compare.onclick=()=>window.RoamJourneyController.compare();
+  const submit=make('div','planner-submit-bar');submit.append($('.generation-note'),compare,$('#generate-plan'));
   const settingsBody=make('div','wizard-scroll settings-grid');settingsBody.append(dates,preferences,$('.ai-expectation'));
   back.textContent='← 返回酒店与餐厅';submit.classList.add('wizard-footer');submit.prepend(back);
   arrangeStep.append(settingsBody,submit);form.replaceChildren(placeStep,personalStep,arrangeStep);

@@ -193,7 +193,18 @@
     else window.RoamWorkbench?.render(plan);
     startTraffic();if(persist)persistTrip();
   }
-  async function generate(override=null){
+  function adoptGenerated(generated,style=''){
+      if(style&&(!activeTrip||plan||activeTrip.plan)){
+        const title=activeTrip?.title||D.get(generated.settings.area).city+' · '+generated.settings.days+'天旅行';
+        activeTrip={id:window.RoamTripLibrary.id(),title:title+' · '+style,startDate:generated.settings.startDate,mode:'ai'};
+      }
+      generated.planningMode='ai';generated.settings.planningMode='ai';
+      if(activeTrip){generated.tripId=activeTrip.id;generated.title=activeTrip.title;generated.settings.startDate=activeTrip.startDate;}
+      if(plan&&!style){generated.days.forEach((d,i)=>{if(plan.days[i]?.note)d.note=plan.days[i].note;});}
+      plan=generated;settings=plan.settings;area=settings.area;if(activeTrip)activeTrip.mode='ai';checkStorage(S.setDraft(settings));storePlan(true,style?'选用'+style:'AI重新安排');route('result',true);renderResult(false);$('#result-section').inert=false;focusSection('#result-title');const pendingNames=(plan.unassigned||[]).map(id=>window.RoamAttractions.get(id)?.name).filter(Boolean);
+      toast(pendingNames.length?'已生成行程，'+pendingNames.slice(0,2).join('、')+(pendingNames.length>2?'等 '+pendingNames.length+' 个地点':'')+'在「待安排」中。':'AI 草案已生成，正在查询各日交通并核验实际负荷。');
+  }
+  async function generate(override=null,compare=false){
     if(generationController||clarifying)return;
     if(!override&&!readForm().selected.length&&!settings.personalPlaces.length){window.RoamPlannerUI?.showStep(1);toast('先选一个想去的地方，也可以点击“选入常见地点”。');return;}
     let input=R.normalize(override||readForm());
@@ -207,6 +218,17 @@
         checkStorage(S.setDraft(settings));persistTrip();
       }
     }
+    if(compare){
+      const trip=activeTrip?.id;
+      clarifying=true;
+      try{
+        const choice=await window.RoamPlanComparison.open(input,Boolean(plan||activeTrip?.plan));
+        if(choice&&activeTrip?.id===trip&&document.body.dataset.plannerView==='edit'){
+          stopTraffic();adoptGenerated(choice.plan,choice.name);
+        }
+      }finally{clarifying=false;}
+      return;
+    }
     stopTraffic();
     const controller=new AbortController(),limitMs=105000;
     generationController=controller;
@@ -218,11 +240,8 @@
       const generated=await window.RoamAIService.generate(input,controller.signal,stage=>{
         if(!controller.signal.aborted)return window.RoamPlannerUI?.generationStage?.(stage);
       });if(controller.signal.aborted)throw new Error('生成已停止');
-      generated.planningMode='ai';generated.settings.planningMode='ai';
-      if(activeTrip){generated.tripId=activeTrip.id;generated.title=activeTrip.title;generated.settings.startDate=activeTrip.startDate;}
-      if(plan){generated.days.forEach((d,i)=>{if(plan.days[i]?.note)d.note=plan.days[i].note;});}
-      plan=generated;settings=plan.settings;area=settings.area;if(activeTrip)activeTrip.mode='ai';checkStorage(S.setDraft(settings));storePlan(true,'AI重新安排');route('result',true);renderResult(false);progress.hidden=true;window.RoamPlannerUI?.endGeneration();$('#result-section').inert=false;focusSection('#result-title');const pendingNames=(plan.unassigned||[]).map(id=>window.RoamAttractions.get(id)?.name).filter(Boolean);
-      toast(pendingNames.length?'已生成行程，'+pendingNames.slice(0,2).join('、')+(pendingNames.length>2?'等 '+pendingNames.length+' 个地点':'')+'在「待安排」中。':'AI 草案已生成，正在查询各日交通并核验实际负荷。');
+      progress.hidden=true;window.RoamPlannerUI?.endGeneration();
+      adoptGenerated(generated);
     }catch(error){
       progress.classList.add('is-error');$('#cancel-ai-generation').hidden=true;$('#retry-ai-generation').hidden=false;
       $('#ai-generation-message').textContent=controller.signal.aborted?(controller.signal.reason==='timeout'?'AI 规划超时，已有行程保留，请稍后重试。':'已取消生成，已有行程保留。'):error.message;
@@ -307,7 +326,7 @@
         window.RoamJourneyUI?.render();
       }
     },
-    update:replaceCurrent,notify:toast,edit(){settings=plan.settings;showForm(true);},
+    compare:()=>generate(null,true),update:replaceCurrent,notify:toast,edit(){settings=plan.settings;showForm(true);},
     generate(){settings=R.normalize({...settings,planningMode:'ai',aiProfile:{...settings.aiProfile,confirmed:false}});showForm(true);window.RoamPlannerUI?.showStep(3);},
     saveDraft(){settings=readForm();checkStorage(S.setDraft(settings));persistTrip();},
     updateDetails(value){settings=R.normalize({...readForm(),days:value.days,startDate:value.startDate});if(activeTrip){activeTrip.title=value.title;activeTrip.startDate=value.startDate;}checkStorage(S.setDraft(settings));persistTrip();renderForm();window.RoamPlannerUI?.showStep(1);window.dispatchEvent(new Event('journey-details'));},
