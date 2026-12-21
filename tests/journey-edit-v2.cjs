@@ -5,5 +5,17 @@ const locked=E.apply(p,[{type:'lock_day',day:2,locked:true}]);assert.throws(()=>
 const profile=E.apply(p,[{type:'profile',values:{companions:'带父母',mobility:'少走路'}}],{assistant:true});assert.equal(profile.profile.companions,'带父母');assert.equal(p.profile,undefined);
 p.settings.personalPlaces=W.RoamPersonalPlaces.normalize([{provider:'amap',poiId:'OFFLINE_TEST_ONLY',name:'离线测试地点',adcode:'532901',city:'大理市',coordinates:[100.18,25.7],coordinateSystem:'GCJ-02',kind:'other',fromDay:1,toDay:1,slot:'afternoon'}]);
 const poi=p.settings.personalPlaces[0],inserted=E.apply(p,[{type:'move_personal',placeId:poi.id,toDay:2,beforeKey:'dali-xizhou'}]);const list=W.RoamPersonalPlaces.sequence(inserted.days[1],inserted.settings);const names=list.map(e=>e.id||e.place.name);assert.equal(names[names.indexOf('dali-xizhou')-1],'离线测试地点');
+const timed=JSON.parse(JSON.stringify(p));
+const poiKey=poi.id+':'+poi.slot;
+timed.days[0].timings={[poiKey]:{note:'自选地点备注'}};
+timed.days[1].timings={'dali-panxi':{note:'保留拍摄备注'},'dali-xizhou':{note:'古镇集合'}};
+const reordered=E.apply(timed,[{type:'reorder_stop',stopId:'dali-panxi',position:1}]);
+assert.equal(reordered.days[1].timings['dali-panxi'].note,'保留拍摄备注');
+assert.equal(reordered.days[1].timings['dali-xizhou'].note,'古镇集合');
+const edited=E.apply(reordered,[{type:'move_personal',placeId:poi.id,toDay:2}]);
+assert.equal(edited.days[0].timings[poiKey],undefined);
+const movedPoi=edited.settings.personalPlaces[0];
+assert.equal(edited.days[1].timings[movedPoi.id+':'+movedPoi.slot].note,'自选地点备注');
+assert.equal(edited.days[1].timings['dali-xizhou'].note,'古镇集合');
 const signature=E.signature(p);const trafficOnly=JSON.parse(JSON.stringify(p));trafficOnly.days[0].traffic={changed:true};assert.equal(E.signature(trafficOnly),signature);assert.notEqual(E.signature(moved),signature);
 console.log('PASS: cross-day movement, independent source, invalidated traffic, locked day rejection, confirmed preference, personal POI insertion, stale proposal signature.');

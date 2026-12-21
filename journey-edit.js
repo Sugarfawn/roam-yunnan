@@ -3,8 +3,34 @@
   'use strict';
   const copy=x=>JSON.parse(JSON.stringify(x));
   function signature(p){const {poiBindings,...settings}=p.settings;return JSON.stringify({tripId:p.tripId,settings,days:p.days.map(({traffic,assessment,...day})=>day),profile:p.profile,lockedDays:p.lockedDays});}
+  // Visit times belong to the stop. Hotel departure/return keys can recur on several days.
+  function retainTimings(current,next,changed,origins){
+    if(!changed.size||(!current.deferredTimings&&![...changed].some(i=>Object.keys(current.days[i].timings||{}).length)))return;
+    const key=entry=>entry.type==='attraction'?entry.id:entry.place.id+':'+(entry.role||entry.place.slot);
+    const scoped=(entry,index)=>entry.role?index+'@'+key(entry):key(entry);
+    const stored=new Map(Object.entries(current.deferredTimings||{}));
+    for(const index of changed){
+      const day=current.days[index];
+      for(const entry of root.RoamPersonalPlaces.sequence(day,current.settings)){
+        const id=scoped(entry,index),timing=day.timings?.[key(entry)];
+        if(timing)stored.set(id,timing);
+      }
+    }
+    for(const index of changed){
+      const day=next.days[index];
+      day.timings={};
+      for(const entry of root.RoamPersonalPlaces.sequence(day,next.settings)){
+        const id=scoped(entry,index);
+        const original=origins.get(id)||id;
+        if(stored.has(original))day.timings[key(entry)]=copy(stored.get(original));
+      }
+    }
+    const deferred=next.unassigned.filter(id=>stored.has(id));
+    if(deferred.length)next.deferredTimings=Object.fromEntries(deferred.map(id=>[id,copy(stored.get(id))]));
+    else delete next.deferredTimings;
+  }
   function apply(current,actions,{assistant=false}={}){
-    const p=copy(current),changed=new Set();p.unassigned=p.unassigned||[];p.lockedDays=p.lockedDays||[];
+    const p=copy(current),changed=new Set(),origins=new Map();p.unassigned=p.unassigned||[];p.lockedDays=p.lockedDays||[];
     for(const d of p.days)if(!Array.isArray(d.entryOrder))d.entryOrder=root.RoamPersonalPlaces.sequence(d,p.settings).filter(e=>!e.role).map(e=>e.type==='attraction'?e.id:e.place.id+':'+e.place.slot);
     const touch=n=>{if(assistant&&p.lockedDays.includes(n+1))throw Error('这一天已锁定，请先解锁。');changed.add(n);};
     for(const a of actions){
@@ -30,13 +56,20 @@
       }
       if(a.type==='move_personal'){
         const place=p.settings.personalPlaces.find(x=>x.id===a.placeId),to=Number(a.toDay);if(!place||!p.days[to-1])throw Error('自选地点或日期无效。');if(place.kind==='hotel')throw Error('住宿日期请使用住宿编辑，保留每天的起终点。');
-        const old=place.fromDay;touch(old-1);touch(to-1);place.fromDay=place.toDay=to;const normalized=root.RoamPersonalPlaces.normalize([place])[0];p.settings.personalPlaces=p.settings.personalPlaces.map(x=>x.id===place.id?normalized:x);
+        const old=place.fromDay;touch(old-1);touch(to-1);place.fromDay=place.toDay=to;const normalized=root.RoamPersonalPlaces.normalize([place])[0];
+        if(!normalized)throw Error('自选地点日期无效。');
+        if(p.settings.personalPlaces.some(x=>x!==place&&x.id===normalized.id))throw Error('这一天已安排了同一地点和时段。');
+        // Personal POI keys include the day, so keep the pre-move identity for the timing lookup.
+        const oldKey=place.id+':'+place.slot;
+        origins.set(normalized.id+':'+normalized.slot,origins.get(oldKey)||oldKey);
+        p.settings.personalPlaces=p.settings.personalPlaces.map(x=>x.id===place.id?normalized:x);
         const key=normalized.id+':'+normalized.slot;for(const d of p.days)d.entryOrder=(d.entryOrder||[]).filter(x=>!x.startsWith(place.id+':'));
         const order=p.days[to-1].entryOrder||[];const at=order.indexOf(a.beforeKey);if(at>=0)order.splice(at,0,key);else order.push(key);p.days[to-1].entryOrder=order;continue;
       }
       throw Error('暂不支持这个修改，请换一种描述。');
     }
-    for(const i of changed){delete p.days[i].traffic;p.days[i].timings={};p.days[i].userEdited=true;}
+    retainTimings(current,p,changed,origins);
+    for(const i of changed){delete p.days[i].traffic;p.days[i].userEdited=true;}
     p.userEdited=true;p.savedAt=null;if(p.ai)p.ai.edited=true;
     const checked=root.RoamRules.validatePlan(p);if(!checked||!checked.validation.valid)throw Error(checked?.validation?.violations?.[0]||'修改后的行程未通过检查。');return checked;
   }

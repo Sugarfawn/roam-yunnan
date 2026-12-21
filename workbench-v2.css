@@ -149,14 +149,43 @@
  .wb2-leg{padding:6px 4px;font-size:13px;color:#3d5b46;background:#f9f9f0cc;border-radius:6px}
  .wb2-leg:hover{background:#fffdf2}
  .wb2-leg:before{content:'↓';margin-right:7px;font-weight:700}
- .wb2-budget{width:min(460px,90vw);box-sizing:border-box;max-height:84vh;overflow:auto;color:#2c503d;background:#fcfaf2;border:1px solid #e7e7d9;border-radius:15px;padding:0;margin:auto;box-shadow:0 18px 60px #1327194d}
- .wb2-budget::backdrop{background:#102a22a3}
- .wb2-budget section{padding:28px 30px}
- .wb2-budget h2{font-size:22px;font-weight:500;margin:0 0 6px}
- .wb2-budget-close{position:absolute;right:16px;top:17px;border:0;background:#e9eee2;color:#385b43;font-size:20px;border-radius:50%;width:34px;height:34px}
+ :is(.wb2-budget,.wb2-mover){width:min(460px,90vw);box-sizing:border-box;max-height:84vh;overflow:auto;color:#2c503d;background:#fcfaf2;border:1px solid #e7e7d9;border-radius:15px;padding:0;margin:auto;box-shadow:0 18px 60px #1327194d}
+ :is(.wb2-budget,.wb2-mover)::backdrop{background:#102a22a3}
+ :is(.wb2-budget,.wb2-mover) section{padding:28px 30px}
+ :is(.wb2-budget,.wb2-mover) h2{font-size:22px;font-weight:500;margin:0 0 6px}
+ .wb2-budget-close,.wb2-move-close{position:absolute;right:16px;top:17px;border:0;background:#e9eee2;color:#385b43;font-size:20px;border-radius:50%;width:34px;height:34px}
  .wb2-budget-status{font-size:13px;color:#8b632e;margin:4px 0 14px}
  .wb2-budget dl{display:grid;grid-template-columns:auto 1fr;gap:12px;font-size:14px;background:#ebf0e5;border-radius:9px;padding:18px;margin:14px 0}
  .wb2-budget dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
  .wb2-budget :is(dt,dd):last-of-type{font-weight:600;border-top:1px solid #c9d4c6;padding-top:10px}
  .wb2-budget-note{font-size:13px;line-height:1.7;margin:6px 0;color:#546855}
 }
+
+@media(min-width:951px){
+ .wb2-filter-line{display:flex;align-items:center;justify-content:space-between;gap:5px}
+ .wb2-remaining{background:transparent;border:1px solid #bbcdb8;color:#345942;font:inherit;font-size:12px;white-space:nowrap;padding:5px 9px;border-radius:20px}
+ .wb2-remaining[aria-pressed=true]{background:#355e47;color:#fff;border-color:#355e47}
+ .wb2-remaining[aria-pressed=true]:before{content:"✓ "}
+ .wb2-results [hidden]{display:none}
+ .wb2-card-actions button:disabled{opacity:.44;cursor:default;background:transparent}
+ .wb2-card-actions .wb2-move{background:#dfebdc;color:#234e37}
+ .wb2-card:focus{outline:2px solid var(--day);outline-offset:2px}
+ .wb2-jump{width:104px;min-width:0;font-size:13px;padding:6px;border:1px solid #d4dfce;color:#345e49;background:#fcfdf9;border-radius:6px}
+ .wb2-timeline button,.wb2-position{white-space:nowrap}
+ .wb2-date-badge:focus{outline:2px solid var(--day);outline-offset:3px}
+ @container(max-width:560px){
+  .wb2-timeline:not([hidden]){gap:6px;padding-inline:8px}
+  .wb2-timeline button{padding-inline:3px}
+  .wb2-position{display:none}
+ }
+}
+.wb2-mover h2{padding-right:30px}
+.wb2-move-info,.wb2-move-warning{font-size:14px;color:#546754;line-height:1.6;margin:8px 0 18px}
+.wb2-move-warning{color:#8a4523;margin-bottom:0}
+.wb2-move-days{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}
+.wb2-move-days button{display:flex;align-items:flex-start;flex-direction:column;gap:4px;background:#fffef8;padding:13px 15px;border:1px solid #dce4d5;border-radius:8px;color:#274935}
+.wb2-move-days strong{font-size:15px;font-weight:500}
+.wb2-move-days span{font-size:13px;color:#62745f}
+.wb2-move-days button:disabled{background:#f1f0e9;opacity:.65;cursor:default}
+.wb2-move-days button:enabled:hover,.wb2-move-days button:focus-visible{background:#e6efdf;border-color:#50795c}
+.wb2-defer{width:100%;border:none;background:#e5ebdc;border-radius:8px;margin-top:10px;padding:12px;color:#34553d;font-size:14px}
