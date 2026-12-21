@@ -3,7 +3,7 @@
   if(!document.documentElement.classList.contains('guide-editorial-preview'))return;
   const $=selector=>document.querySelector(selector);
   const area=new URLSearchParams(location.search).get('id'),place=window.RoamDestinations.get(area);
-  if(!place){
+  if(!place?.hasCatalogue){
     document.documentElement.classList.add('guide-unavailable');
     const action=$('#site-header .planner-entry');
     if(action){action.href='/explore/yunnan/';action.textContent='返回地图 ↗';action.removeAttribute('data-start-plan');}
@@ -21,6 +21,8 @@
   const kicker=make('p','editorial-hero-kicker','YUNNAN DESTINATION JOURNAL / '+place.number);
   if(journal.displayName)$('#detail-name').textContent=journal.displayName;
   heroCopy.append(kicker,$('#detail-name'),$('#detail-english'),$('#detail-lead'));
+  const jump=make('a','guide-jump','挑选 '+window.RoamAttractions.byRegion[area].length+' 处景点 ↓');
+  jump.href='#guide-list-start';heroCopy.append(jump);
   const heroBottom=make('div','editorial-hero-bottom');
   heroBottom.append(make('span','',journal.region),make('span','','一程山海，一点留白。'));
   hero.append(backdrop,heroCopy,heroBottom);

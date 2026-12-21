@@ -102,3 +102,43 @@ body.explore-page.cinematic-atlas{--atlas-gutter:clamp(24px,4.2vw,80px);--ink:#f
  .atlas-switch button:hover{text-decoration:underline}
 }
 @media(min-width:951px) and (max-width:1150px){.atlas-finder{gap:9px}.atlas-shortcuts{gap:0}.atlas-shortcuts button{padding:8px 6px;font-size:12px}}
+
+.atlas-discover{display:none}
+@media(min-width:951px){
+  .atlas-background:before{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(100deg,transparent 42%,#061d1cb0)}
+  .cinematic-atlas .destination-panel{max-height:100%;overflow-y:auto;scrollbar-width:thin}
+  .cinematic-atlas .destination-copy .atlas-category{font-size:12px;color:#ffe1a7;margin-bottom:17px}
+  .cinematic-atlas .destination-copy .atlas-destination-english{color:#fff0c9ba;margin-bottom:20px}
+  .cinematic-atlas #selected-introduction{font-size:clamp(14px,1.12vw,17px);line-height:1.95;color:#fff9ea}
+  .atlas-discover{display:flex;gap:12px;margin-top:24px}
+  .atlas-discover>*{border-radius:30px;font-size:14px;cursor:pointer;padding:11px 18px;text-shadow:none;white-space:nowrap;border:1px solid #fff4d5a1}
+  #atlas-guide{background:#f6e7c5;color:#263f33}
+  #atlas-compare{background:#132e2966;color:#fff4d5}
+  #atlas-compare:hover,#atlas-guide:hover{background:white;color:#253e34}
+  .cinematic-atlas .explore-place{margin-top:10px;padding:15px 0;font-size:14px;color:#ffe7b8}
+  #atlas-options{width:max(100%,324px)}
+  #atlas-options small{white-space:nowrap}
+}
+@media(min-width:951px) and (max-height:730px){
+  .cinematic-atlas .destination-copy .atlas-category,.cinematic-atlas .destination-copy .atlas-destination-english{margin-bottom:8px}
+  .cinematic-atlas .destination-copy h2,.cinematic-atlas .destination-meta{margin-bottom:4px}
+  .cinematic-atlas .explore-place{margin:0;padding:10px 0}
+  .atlas-discover{margin-top:14px}
+}
+#atlas-comparison{padding:25px 32px 32px;background:#f8f6ef;color:#264737;border:0;border-radius:14px;width:min(850px,92vw);max-height:92dvh;margin:auto;overflow:auto}
+#atlas-comparison::backdrop{background:#061c1ab8}
+#atlas-comparison header,.compare-pair footer{display:flex;justify-content:space-between;align-items:center}
+#atlas-comparison h2{font-size:23px;font-weight:500;margin:0;letter-spacing:2px}
+#atlas-comparison header button{font-size:26px;background:transparent;border:none;cursor:pointer;color:inherit;width:40px}
+.compare-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:32px;margin-top:18px}
+.compare-pair select{color:inherit;border:1px solid #ccd3c5;background:#fffdf8;width:100%;padding:10px;font:inherit;font-size:16px;border-radius:6px;cursor:pointer}
+.compare-pair img{display:block;object-fit:cover;width:100%;height:clamp(85px,18vh,175px);border-radius:6px;margin-top:14px}
+.compare-pair section>div>a{display:block;text-align:right;font-size:11px;margin-top:5px;color:#677463}
+.compare-pair h3{font-size:21px;font-weight:500;margin:14px 0 6px}
+.compare-pair p{font-size:14px;line-height:1.85;margin:5px 0 14px;color:#506151}
+.compare-pair strong{font-size:13px;color:#866732}
+.compare-pair section{display:flex;flex-direction:column}
+.compare-pair section>div{flex:1;display:flex;flex-direction:column}
+.compare-pair footer{border-top:1px solid #dadfd1;margin-top:auto;padding-top:14px;font-size:14px}
+.compare-pair footer a:first-child:hover{text-decoration:underline}
+.compare-pair footer a:last-child{background:#345943;color:#fff;padding:10px 19px;border-radius:5px}

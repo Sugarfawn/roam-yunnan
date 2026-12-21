@@ -10,6 +10,8 @@
   function announce(message){$('#atlas-message').textContent=message;}
   const finder=$('.atlas-lookup'),query=$('#atlas-query'),options=$('#atlas-options');
   const shortcuts=$('.atlas-shortcuts');
+  const catalogue=place=>window.RoamAttractions?.byRegion[place.id]||[];
+  const planUrl=place=>'/explore/yunnan/planner/?place='+place.id+'&view=edit';
   let matches=[],cursor=0;
   for(const id of ['kunming','erhai','yulong','shangri','banna']){
     const place=get(id),b=document.createElement('button');
@@ -28,24 +30,35 @@
     query.setAttribute('aria-activedescendant',active.id);active.scrollIntoView({block:'nearest'});
   }
   function accept(index){
-    const place=matches[index];if(!place)return;
-    query.value='';closeList();select(place.id);
+    const result=matches[index];if(!result)return;
+    query.value='';closeList();
+    const {place,spot}=result;
+    select(place.id);
+    if(spot)location.assign(place.detailUrl+'&spot='+encodeURIComponent(spot.id));
   }
   function lookup(){
     const term=query.value.toLowerCase().trim().replace(/市$|自治州$/,'');
     matches=items.filter(p=>[p.city,p.shortName,p.region,p.english,regionSettings.get(p.prefectureAdcode)?.shortName,...(p.highlights||[])]
-      .some(name=>name&&name.toLowerCase().includes(term)));
+      .some(name=>name&&name.toLowerCase().includes(term))).map(place=>({place}));
+    if(term){
+      const spots=items.flatMap(place=>catalogue(place)
+        .filter(spot=>spot.name.toLowerCase().includes(term))
+        .map(spot=>({place,spot})));
+      const exactCity=matches.some(({place})=>[place.city,place.shortName].includes(term));
+      matches=exactCity?matches.concat(spots):spots.concat(matches);
+    }
     options.replaceChildren();
-    matches.forEach((p,i)=>{
+    matches.forEach(({place:p,spot},i)=>{
       const row=document.createElement('div'),detail=document.createElement('small');
-      row.setAttribute('role','option');row.id='dest-'+p.id;
-      row.textContent=p.city;detail.textContent=p.city===p.shortName?p.category:p.shortName;
+      row.setAttribute('role','option');row.id=spot?'spot-'+spot.id:'dest-'+p.id;
+      row.textContent=spot?spot.name:p.city;
+      detail.textContent=spot?p.city+' · 攻略 ↗':p.city===p.shortName?p.category:p.shortName;
       row.append(detail);
       row.addEventListener('mousedown',e=>e.preventDefault());
       row.addEventListener('click',()=>accept(i));
       options.append(row);
     });
-    if(!matches.length){options.textContent='未找到目的地，试试城市或州名。';query.removeAttribute('aria-activedescendant');}
+    if(!matches.length){options.textContent='未找到结果，试试“大理”或“喜洲”。';query.removeAttribute('aria-activedescendant');}
     options.hidden=false;query.setAttribute('aria-expanded','true');mark(0);
   }
   query.addEventListener('input',lookup);query.addEventListener('focus',lookup);
@@ -66,9 +79,62 @@
     svg.querySelectorAll('.atlas-region').forEach(node=>{const active=Number(node.dataset.adcode)===selected.prefectureAdcode;node.classList.toggle('is-selected',active);node.setAttribute('aria-pressed',String(active));});
     svg.querySelectorAll('.prefecture-label').forEach(node=>node.classList.toggle('is-selected',Number(node.dataset.adcode)===selected.prefectureAdcode));
     $('#map-selected-name').textContent=selected.shortName;
-    $('#explore-place').href='/explore/yunnan/planner/?place='+selected.id+'&view=edit';
+    const guide=$('#atlas-guide'),count=catalogue(selected).length;
+    guide.hidden=!count;
+    guide.href=selected.detailUrl;
+    guide.textContent='查看 '+count+' 处景点 ↗';
+    $('#explore-place').href=planUrl(selected);
     $('#explore-place').firstChild.textContent='规划这趟旅行 ';
   }
+  const comparison=$('#atlas-comparison'),pair=comparison.querySelector('.compare-pair');
+  const pickers=['左侧目的地','右侧目的地'].map(label=>{
+    const column=document.createElement('section'),picker=document.createElement('select');
+    picker.setAttribute('aria-label',label);
+    for(const place of items){
+      picker.add(new Option(place.city===place.shortName?place.city:place.city+' · '+place.shortName,place.id));
+    }
+    column.append(picker,document.createElement('div'));pair.append(column);
+    picker.addEventListener('change',compare);
+    return picker;
+  });
+  const featuredSpots={
+    erhai:['dali-old-city','dali-xizhou','dali-longkan'],
+    yulong:['lijiang-old-city','lijiang-baisha','lijiang-yulong-mountain']
+  };
+  function compare(){
+    pickers.forEach((picker,i)=>{
+      for(const option of picker.options)option.disabled=option.value===pickers[1-i].value;
+      const place=get(picker.value),spots=catalogue(place),body=picker.nextElementSibling;
+      body.replaceChildren();
+      const add=(tag,text)=>{
+        const node=document.createElement(tag);node.textContent=text;body.append(node);return node;
+      };
+      if(place.hasPhoto){
+        const photo=add('img','');photo.alt=place.subject||place.shortName;
+        photo.src='/'+place.background;photo.style.objectPosition=place.position||'center';
+        const credit=add('a','摄影 / '+place.author+' ↗');
+        credit.href=place.source;credit.target='_blank';credit.rel='noopener noreferrer';
+      }
+      add('h3',place.category);
+      add('p',place.introduction);
+      add('strong','代表景点');
+      const featured=featuredSpots[place.id];
+      const examples=featured?spots.filter(spot=>featured.includes(spot.id)):spots.slice(0,3);
+      add('p',(examples.length?examples.map(s=>s.name):place.highlights).join(' · '));
+      const actions=add('footer','');
+      const link=document.createElement('a');
+      link.href=spots.length?place.detailUrl:place.mapUrl;
+      link.textContent=spots.length?'查看 '+spots.length+' 处景点':'在地图查看';
+      if(!spots.length)link.onclick=e=>{e.preventDefault();comparison.close();select(place.id);};
+      const plan=document.createElement('a');plan.href=planUrl(place);plan.textContent='去规划 ↗';
+      actions.append(link,plan);
+    });
+  }
+  $('#atlas-compare').addEventListener('click',()=>{
+    pickers[0].value=selected.id;
+    pickers[1].value=selected.id==='erhai'?'yulong':'erhai';
+    compare();comparison.showModal();
+  });
   function updatePanel(place){
     const image=$('#selected-image'),backdrop=$('.atlas-background'),credit=$('#selected-source');
     backdrop.classList.toggle('is-placeholder',!place.hasPhoto);

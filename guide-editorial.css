@@ -191,3 +191,29 @@ html.guide-editorial-preview{background:#f5f3ed;min-width:0;scroll-behavior:smoo
   .guide-editorial-preview .editorial-bottom{gap:20px;flex-wrap:wrap}
 }
 @media(prefers-reduced-motion:reduce){.guide-editorial-preview *{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
+.guide-jump,.guide-filters,#guide-empty,.guide-editorial-preview .guide-selection-summary a[hidden]{display:none}
+@media(min-width:951px){
+  .guide-editorial-preview .editorial-hero-copy{padding-top:clamp(128px,16vh,159px)}
+  .guide-jump{display:inline-block;pointer-events:auto;color:#fff8e1;border:1px solid #fff5d496;background:#15332766;border-radius:30px;font-size:14px;letter-spacing:1px;padding:11px 20px;margin-top:21px}
+  .guide-jump:hover{background:#f8efd7;color:#264737}
+  .guide-filters{position:sticky;top:0;z-index:4;display:flex;align-items:center;gap:clamp(8px,1.3vw,22px);padding:15px 0;background:#f5f3ed;border-block:1px solid #536d4530;font-size:14px}
+  .guide-filters input{min-width:130px;width:21%;padding:10px 14px;border-radius:6px;border:1px solid #bdc6b7;background:#fffdf8;color:#264737;font:inherit}
+  #guide-kinds{display:flex;flex-wrap:wrap;gap:4px}
+  #guide-kinds button,#guide-empty button{font:inherit;color:#345943;border-radius:24px;padding:9px 14px;cursor:pointer;background:transparent;border:none;white-space:nowrap}
+  #guide-kinds button:hover,#guide-empty button{background:#e4e9dd}
+  #guide-kinds [aria-pressed=true]{background:#dbe7d7;color:#193f28;font-weight:600}
+  #guide-results{margin-left:auto;color:#5d705d;white-space:nowrap;font-size:13px}
+  #guide-continue{background:#345943;color:white;border-radius:5px;padding:11px 17px;white-space:nowrap;text-align:center}
+  #guide-continue:hover{background:#224832}
+  #guide-empty:not([hidden]){display:flex;align-items:center;justify-content:center;gap:10px;padding:52px 0;color:#425840;font-size:15px}
+  .guide-editorial-preview .guide-spot[hidden]{display:none}
+  .guide-editorial-preview .guide-spot{scroll-margin-top:90px}
+  .guide-editorial-preview .guide-spot-copy>p{font-size:14px;color:#526552}
+  .guide-editorial-preview .spot-select{font-size:14px}
+  .guide-editorial-preview .spot-notes summary{font-size:13px;color:#526552}
+}
+@media(min-width:951px) and (max-width:1150px){
+  #guide-kinds button{padding:9px}
+  .guide-filters{gap:9px}
+}

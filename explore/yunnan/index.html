@@ -6,8 +6,8 @@
   <title>循着山海，漫游云南 · ROAM YUNNAN</title>
   <link rel="stylesheet" href="/journey.css?v=map-1">
   <link rel="stylesheet" href="/journey-editorial.css?v=window-fit-1">
-  <link rel="stylesheet" href="/atlas-cinematic.css?v=regions-1">
-  <script src="/home-photos.js?v=selected-photos-1" defer></script><script src="/region-photos.js?v=regions-2" defer></script><script src="/destinations.js?v=regions-1" defer></script><script src="/map-regions.js?v=regions-1" defer></script><script src="/map-geometry.js?v=map-1" defer></script><script src="/site-shell.js?v=map-1" defer></script><script src="/explore.js?v=regions-1" defer></script>
+  <link rel="stylesheet" href="/atlas-cinematic.css?v=discover-1">
+  <script src="/home-photos.js?v=selected-photos-1" defer></script><script src="/region-photos.js?v=regions-2" defer></script><script src="/destinations.js?v=regions-1" defer></script><script src="/attractions.js?v=route-v2" defer></script><script src="/map-regions.js?v=regions-1" defer></script><script src="/map-geometry.js?v=map-1" defer></script><script src="/site-shell.js?v=map-1" defer></script><script src="/explore.js?v=discover-1" defer></script>
 </head>
 <body class="route-page explore-page editorial-route cinematic-atlas" data-page="explore">
   <div class="atlas-background" aria-hidden="true"><img id="selected-image" src="/assets/selected/meili-background.webp" alt="" fetchpriority="high"></div>
@@ -17,7 +17,7 @@
       <div class="atlas-finder">
         <div class="atlas-shortcuts" aria-label="常用目的地"></div>
         <div class="atlas-lookup">
-          <input id="atlas-query" type="search" autocomplete="off" placeholder="搜索城市、州或风景" aria-label="搜索云南目的地" role="combobox" aria-controls="atlas-options" aria-autocomplete="list" aria-expanded="false">
+          <input id="atlas-query" type="search" autocomplete="off" placeholder="搜索城市、州或景点" aria-label="搜索云南目的地" role="combobox" aria-controls="atlas-options" aria-autocomplete="list" aria-expanded="false">
           <div id="atlas-options" role="listbox" aria-label="目的地列表" hidden></div>
         </div>
       </div>
@@ -35,12 +35,16 @@
       </section>
       <aside class="destination-panel" aria-label="当前地点介绍">
         <article class="destination-feature" id="destination-feature">
-          <div class="destination-copy"><p class="atlas-category" id="selected-category">雪山与晨光</p><div class="destination-meta"><span id="selected-region">迪庆 · 德钦</span></div><h2 id="selected-name">梅里雪山</h2><p class="atlas-destination-english" id="selected-english">MEILI SNOW MOUNTAINS</p><p id="selected-introduction">在德钦，群峰沿着高原天际线展开。从观景区域望向梅里，让山的轮廓和光线替旅程写下开场。</p><a class="explore-place" id="explore-place" href="/explore/yunnan/planner/?place=meili&amp;view=edit">规划这趟旅行 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15m-5-5 5 5-5 5"/></svg></a></div>
+          <div class="destination-copy"><p class="atlas-category" id="selected-category">雪山与晨光</p><div class="destination-meta"><span id="selected-region">迪庆 · 德钦</span></div><h2 id="selected-name">梅里雪山</h2><p class="atlas-destination-english" id="selected-english">MEILI SNOW MOUNTAINS</p><p id="selected-introduction">在德钦，群峰沿着高原天际线展开。从观景区域望向梅里，让山的轮廓和光线替旅程写下开场。</p><div class="atlas-discover"><a id="atlas-guide" hidden></a><button type="button" id="atlas-compare" aria-haspopup="dialog">对比目的地 ⇄</button></div><a class="explore-place" id="explore-place" href="/explore/yunnan/planner/?place=meili&amp;view=edit">规划这趟旅行 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15m-5-5 5 5-5 5"/></svg></a></div>
         </article>
       </aside>
     </div>
     <footer class="atlas-footer"><span>一程山海，一点留白。</span><a id="selected-source" href="https://www.pexels.com/photo/a-snow-covered-mountain-under-the-dark-sky-10520915/" target="_blank" rel="noopener noreferrer">摄影 / <span id="selected-author">Lu Li</span> ↗</a></footer>
     <div id="selection-status" class="visually-hidden" role="status" aria-live="polite"></div>
   </main>
+  <dialog id="atlas-comparison" aria-labelledby="compare-title">
+    <header><h2 id="compare-title">对比目的地</h2><form method="dialog"><button aria-label="关闭对比">×</button></form></header>
+    <div class="compare-pair"></div>
+  </dialog>
 </body>
 </html>
