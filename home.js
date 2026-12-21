@@ -6,11 +6,18 @@
   const backgrounds = [...document.querySelectorAll('.home-background')];
   const cards = $('#cover-cards');
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  let active = 0;
+  const direct=$('#home-direct');
+  const names={meili:'梅里雪山',erhai:'洱海',yulong:'玉龙雪山',shangri:'阿布吉措',banna:'热带雨林'};
+  const interval=7200;
+  let active = 0, requested=0;
+  let manualChoice=false;
+  let overActions=false;
+  let actionFocused=false;
+  let busy=false;
   let visibleBackground = 0;
   let requestVersion = 0;
   let timer = 0;
-  let userPaused = reducedMotion.matches;
+  let userPaused = false;
   let pointerOnGallery = false;
   let keyboardOnGallery = false;
   let progressAnimation = null;
@@ -18,37 +25,26 @@
   function stopProgress() {
     if (progressAnimation) progressAnimation.cancel();
     progressAnimation = null;
-    $('#cover-progress').style.width = '0%';
+    $('#cover-progress').style.transform = 'scaleX(0)';
   }
 
   function syncPlayback() {
     window.clearTimeout(timer);
     timer = 0;
     stopProgress();
-    const paused = userPaused || pointerOnGallery || keyboardOnGallery || document.hidden || reducedMotion.matches;
-    $('#cover-pause').setAttribute('aria-pressed', String(userPaused || reducedMotion.matches));
-    $('#cover-pause').setAttribute('aria-label', userPaused || reducedMotion.matches ? '开启自动轮播' : '暂停自动轮播');
-    $('#cover-pause').textContent = userPaused || reducedMotion.matches ? '▷' : 'Ⅱ';
+    const paused = userPaused || manualChoice || busy || overActions || actionFocused ||
+      pointerOnGallery || keyboardOnGallery || document.hidden || document.querySelector('dialog[open]') || reducedMotion.matches;
+    $('#cover-pause').setAttribute('aria-pressed', String(userPaused || manualChoice || reducedMotion.matches));
+    $('#cover-pause').setAttribute('aria-label', userPaused || manualChoice || reducedMotion.matches ? '开启自动轮播' : '暂停自动轮播');
+    $('#cover-pause').textContent = userPaused || manualChoice || reducedMotion.matches ? '▷' : 'Ⅱ';
+    $('#cover-pause').disabled=reducedMotion.matches;
     if (paused) return;
 
     const bar = $('#cover-progress');
     if (bar.animate) {
-      progressAnimation = bar.animate([{ width: '0%' }, { width: '100%' }], { duration: 5600, easing: 'linear', fill: 'forwards' });
+      progressAnimation = bar.animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: interval, easing: 'linear', fill: 'forwards' });
     }
-    timer = window.setTimeout(() => select((active + 1) % slides.length), 7200);
-  }
-
-  function preload(slide) {
-    return new Promise((resolve, reject) => {
-      const image = new Image();
-      image.decoding = 'async';
-      image.onload = () => {
-        if (image.decode) image.decode().catch(() => {}).then(resolve);
-        else resolve();
-      };
-      image.onerror = reject;
-      image.src = slide.background;
-    });
+    timer = window.setTimeout(() => select(active + 1, true), interval);
   }
 
   function setCopy(element, lines) {
@@ -57,49 +53,20 @@
       : [document.createTextNode(line)]));
   }
 
-  async function select(index) {
-    const next = (index + slides.length) % slides.length;
-    if (next === active && backgrounds[visibleBackground].classList.contains('is-visible')) {
-      syncPlayback();
-      return;
-    }
-    const version = ++requestVersion;
-    const slide = slides[next];
-    try {
-      await preload(slide);
-    } catch {
-      $('#cover-announcement').textContent = `暂时无法载入${slide.place}的照片，请稍后重试。`;
-      $('#home-text').classList.remove('is-leaving');
-      syncPlayback();
-      return;
-    }
-    if (version !== requestVersion) return;
+  // Let a manual choice take effect before a slow photograph finishes decoding.
+  let backgroundIndex=0;
+  function showDestination(next){
+    active=next;
+    const slide=slides[next];
+    const wasReduced=reducedMotion.matches;
+    const title=$('#cover-title');
+    title.replaceChildren(...slide.title.map(line=>{
+      const span=document.createElement('span');span.textContent=line;return span;
+    }));
+    setCopy($('#cover-description'),slide.description);
 
-    const nextBackground = backgrounds[1 - visibleBackground];
-    const oldBackground = backgrounds[visibleBackground];
-    const text = $('#home-text');
-    const wasReduced = reducedMotion.matches;
-    text.classList.add('is-leaving');
-    $('#cover-cards').classList.add('is-switching');
-    if (!wasReduced) await new Promise(resolve => window.setTimeout(resolve, 160));
-    if (version !== requestVersion) return;
-
-    nextBackground.style.objectPosition = slide.position;
-    nextBackground.alt = '';
-    const revealBackground = () => {
-      if (version !== requestVersion) return;
-      nextBackground.onload = null;
-      nextBackground.classList.add('is-visible');
-      oldBackground.classList.remove('is-visible');
-      visibleBackground = 1 - visibleBackground;
-    };
-    nextBackground.onload = revealBackground;
-    nextBackground.src = slide.background;
-    if (nextBackground.complete && nextBackground.naturalWidth) revealBackground();
-
-    active = next;
-    setCopy($('#cover-title'), slide.title);
-    setCopy($('#cover-description'), slide.description);
+    direct.href='/explore/yunnan/planner/?place='+slide.id+'&view=edit';
+    direct.querySelector('span').textContent='规划'+slide.city+'行程';
     $('#cover-location').textContent = `${slide.city} · ${slide.place}`;
     $('#cover-english').textContent = slide.english;
     $('#cover-author').textContent = slide.author;
@@ -110,7 +77,7 @@
       card.setAttribute('aria-pressed', String(selected));
     });
     const selectedCard = cards.querySelector('.home-card.is-selected');
-    if (selectedCard) {
+    if (selectedCard && innerWidth<=950) {
       const rail = cards.getBoundingClientRect();
       const card = selectedCard.getBoundingClientRect();
       const offset = card.left < rail.left + 3 ? card.left - rail.left - 3
@@ -121,9 +88,49 @@
       }
     }
     $('#cover-announcement').textContent = `${slide.city} · ${slide.place}`;
-    text.classList.remove('is-leaving');
-    cards.classList.remove('is-switching');
-    syncPlayback();
+  }
+
+  async function select(index,automatic=false){
+    const next=(index+slides.length)%slides.length;
+    const version=++requestVersion;
+    requested=next;
+    if(!automatic){
+      manualChoice=true;
+      showDestination(next);
+    }
+    const slide=slides[next];
+    const image=backgrounds[1-visibleBackground];
+    try{
+      if(next===backgroundIndex){
+        if(automatic)showDestination(next);
+        return;
+      }
+      busy=true;syncPlayback();
+      image.src=slide.background;
+      try{await image.decode();}
+      catch{
+        if(version!==requestVersion)return;
+        image.src=slide.card;
+        await image.decode();
+      }
+      if(version!==requestVersion)return;
+      if(automatic){
+        if(userPaused||manualChoice||overActions||actionFocused||pointerOnGallery||keyboardOnGallery||
+           document.hidden||reducedMotion.matches||document.querySelector('dialog[open]'))return;
+        showDestination(next);
+      }
+      image.style.objectPosition=slide.position;
+      image.classList.add('is-visible');
+      backgrounds[visibleBackground].classList.remove('is-visible');
+      visibleBackground=1-visibleBackground;backgroundIndex=next;
+    }catch{
+      if(version===requestVersion)$('#cover-announcement').textContent='照片暂时无法加载，仍可以继续规划行程。';
+    }finally{
+      if(version===requestVersion){
+        $('#cover-index').textContent=String(active+1).padStart(2,'0');
+        requested=active;busy=false;syncPlayback();
+      }
+    }
   }
 
   function openDialog(dialog) {
@@ -138,19 +145,24 @@
     <button class="home-card ${index === active ? 'is-selected' : ''}" type="button" data-slide="${index}" aria-label="选择${slide.city}：${slide.place}" aria-pressed="${index === active}">
       <img src="${slide.card}" alt="${slide.city}实景摄影：${slide.place}" loading="${index < 4 ? 'eager' : 'lazy'}" decoding="async" style="object-position:${slide.position}">
       <span class="card-arrow" aria-hidden="true">↗</span>
-      <span class="card-copy"><small>${slide.city}</small><strong>${slide.place}</strong><i>${slide.english}</i></span>
+      <span class="card-copy"><small>${slide.city}</small><strong>${names[slide.id]||slide.place}</strong><i>${slide.english}</i></span>
     </button>`).join('')}</div>`;
 
   cards.addEventListener('click', event => {
     const button = event.target.closest('[data-slide]');
     if (button) select(Number(button.dataset.slide));
   });
-  $('#cover-prev').addEventListener('click', () => select(active - 1));
-  $('#cover-next').addEventListener('click', () => select(active + 1));
+  $('#cover-prev').addEventListener('click', () => select(requested - 1));
+  $('#cover-next').addEventListener('click', () => select(requested + 1));
   $('#cover-pause').addEventListener('click', () => {
-    userPaused = !userPaused;
+    userPaused = !(userPaused||manualChoice);manualChoice=false;
     syncPlayback();
   });
+  const actions=$('.home-actions');
+  actions.addEventListener('pointerenter',()=>{overActions=true;syncPlayback();});
+  actions.addEventListener('pointerleave',()=>{overActions=false;syncPlayback();});
+  actions.addEventListener('focusin',()=>{actionFocused=true;syncPlayback();});
+  actions.addEventListener('focusout',event=>{if(!actions.contains(event.relatedTarget)){actionFocused=false;syncPlayback();}});
   cards.addEventListener('pointerenter', () => { pointerOnGallery = true; syncPlayback(); });
   cards.addEventListener('pointerleave', () => { pointerOnGallery = false; syncPlayback(); });
   cards.addEventListener('focusin', () => { keyboardOnGallery = true; syncPlayback(); });
@@ -160,14 +172,14 @@
   $('#cover-cards').addEventListener('keydown', event => {
     if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
       event.preventDefault();
-      select(active + (event.key === 'ArrowRight' ? 1 : -1));
+      select(requested + (event.key === 'ArrowRight' ? 1 : -1));
     }
   });
   $('#travel-cover').addEventListener('keydown', event => {
     if (event.target.closest('button, a, dialog, input, select')) return;
     if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
       event.preventDefault();
-      select(active + (event.key === 'ArrowRight' ? 1 : -1));
+      select(requested + (event.key === 'ArrowRight' ? 1 : -1));
     }
   });
   let touchStart = null;
@@ -178,7 +190,7 @@
     if (!touchStart) return;
     const dx = event.changedTouches[0].clientX - touchStart.x;
     const dy = event.changedTouches[0].clientY - touchStart.y;
-    if (Math.abs(dx) > 64 && Math.abs(dx) > Math.abs(dy) * 1.4) select(active + (dx < 0 ? 1 : -1));
+    if (Math.abs(dx) > 64 && Math.abs(dx) > Math.abs(dy) * 1.4) select(requested + (dx < 0 ? 1 : -1));
     touchStart = null;
   }, { passive: true });
   // Homepage and exploration navigation use native anchors; the carousel stays independent.
@@ -210,6 +222,47 @@
     openDialog(shelf);
   }
   $('#home-library').addEventListener('click',showTrips);
+  // Load catalogue and planning rules only when a visitor requests a real example.
+  const sample=$('#sample-trip'),sampleOpen=$('#sample-open'),info=$('#sample-info');
+  let example=null;
+  function savedExample(){
+    library.refresh();
+    return library.list().find(t=>t.sample==='dali-four'&&t.hasPlan);
+  }
+  $('#home-demo').addEventListener('click',async()=>{
+    openDialog(sample);
+    sampleOpen.disabled=true;info.textContent='正在准备四天行程…';
+    try{
+      await Promise.all([import('./attractions.js?v=route-v2'),import('./travel-templates.js?v=route-v2'),import('./travel-rules.js?v=flow-1')]);
+      if(!sample.open)return;
+      example=window.RoamRules.generate({
+        area:'erhai',days:4,pace:'standard',transport:'drive',planningMode:'manual',
+        selected:['dali-old-city','dali-wuhua','dali-longkan','dali-panxi','dali-xizhou','dali-shuanglang','dali-xiaoputuo','dali-wenbi','dali-three-pagodas','dali-fengyangyi']
+      });
+      example.planningMode='manual';
+      $('#sample-days').replaceChildren(...example.days.map((d,i)=>{
+        const li=document.createElement('li'),day=document.createElement('strong'),route=document.createElement('span');
+        day.textContent='第 '+(i+1)+' 天';
+        route.textContent=d.stops.map(id=>window.RoamAttractions.get(id).name).join(' → ')||'自由安排';
+        li.append(day,route);return li;
+      }));
+      const saved=savedExample();
+      info.textContent=saved?'上方是原始示例。继续编辑会打开你上次修改的副本。':'打开后会在本机保存独立副本。试试拖动景点、查看路线地图，再把行程导出为长图。';
+      sampleOpen.textContent=saved?'继续编辑我的副本 →':'打开示例工作台 →';
+      sampleOpen.disabled=false;
+    }catch{info.textContent='示例暂时无法加载，请刷新后再试。';}
+  });
+  sampleOpen.addEventListener('click',()=>{
+    if(!example||sampleOpen.disabled)return;
+    const saved=savedExample();
+    if(saved){location.assign(tripLink(saved));return;}
+    const id=library.id(),title='大理四天三晚 · 示例';
+    const plan={...example,tripId:id,title,createdAt:new Date().toISOString()};
+    if(!library.available()||!library.save({id,title,sample:'dali-four',mode:'manual',settings:plan.settings,plan})){
+      info.textContent='浏览器无法保存副本，请检查本地存储空间。';return;
+    }
+    location.assign(tripLink({id,area:'erhai',hasPlan:true}));
+  });
   window.addEventListener('pageshow',()=>{library.refresh();refreshResume();});
   window.addEventListener('storage',e=>{if(!e.key||e.key==='roam.yunnan.journeys.v1'){library.refresh();refreshResume();if(shelf.open)showTrips();}});
   refreshResume();
@@ -228,5 +281,5 @@
 
   backgrounds[0].style.objectPosition = slides[0].position;
   syncPlayback();
-  void preload(slides[(active + 1) % slides.length]).catch(() => {});
+
 })();
