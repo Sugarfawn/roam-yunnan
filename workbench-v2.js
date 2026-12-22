@@ -263,7 +263,8 @@
   }
   filterSpots();
  }
- top.prepend(browseToggle,assistantToggle,mapToggle,button('旅行信息',()=>root.RoamJourneyUI.editMeta()),button('历史',()=>root.RoamJourneyUI.revisions()));
+ const replay=button('路线预演',()=>root.RoamRouteReplay.open(plan,route),'rp-open');
+ top.prepend(browseToggle,assistantToggle,mapToggle,replay,button('旅行信息',()=>root.RoamJourneyUI.editMeta()),button('历史',()=>root.RoamJourneyUI.revisions()));
  function collapse(which){
   if(shell.classList.contains('map-wide'))fullMap(false);
   view[which]=!view[which];
