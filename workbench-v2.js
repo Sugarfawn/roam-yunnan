@@ -149,7 +149,50 @@
  stage.append(map,stops);mapPanel.append(mh,mapTabs,mapStatus,stage,focusBox);
  // Keep legacy hooks for save, history and generation; only this module renders the result.
  const top=$('.wb-actions');const assistantToggle=button('AI 助手',()=>togglePane(false)),mapToggle=button('路线地图',()=>collapse('map'));
- let browsing=false;
+ let browsing=false,guidePanel=null;
+ // Only the explicit sample tour uses this pane. Never persist the temporary layout.
+ function startGuide(number){
+  if(!number||!desktop())return;
+  const savedView={...view},savedRestore=restoreAssistant,savedBrowsing=browsing;
+  const panel=node('section','wb-tour'),top=node('header'),progress=node('small');
+  const list=node('div','tour-list'),seen=new Set();
+  panel.setAttribute('aria-label','示例导览');
+  progress.setAttribute('role','status');
+  top.append(node('span','','大理行程导览'),progress);
+  const leave=button('结束导览',()=>{finish();assistantToggle.focus();},'tour-leave');
+  panel.append(top,list,leave);
+  function finish(){
+   panel.remove();assistant.classList.remove('touring');guidePanel=null;
+   view=savedView;restoreAssistant=savedRestore;browsing=savedBrowsing;updateLayout();
+  }
+  guidePanel={finish};
+  view={assistant:true,map:false};restoreAssistant=false;browsing=false;active=number-1;
+  assistant.classList.add('touring');assistant.append(panel);updateLayout();
+  const actions=[
+   ['路线预演','沿途看实景，拖动进度条跳到下一站。',()=>root.RoamRouteReplay.open(plan,route,number),'.rp-dialog'],
+   ['云南体验','给古城加一项扎染体验，看看行程卡片的变化。',()=>openLocal('tie-dye',active),'.lx-dialog'],
+   ['行程体检','查看每天的时间安排和待核实的交通。',()=>openReview(),'.review-dialog'],
+   ['导出攻略','预览长图和 PDF，选择要分享的内容。',()=>root.RoamTripExport.exportTrip(tripId,plan),'#trip-export']
+  ];
+  const rows=actions.map(([title,hint,open,selector],i)=>{
+   const row=button('',()=>{
+    open();
+    if(!$(selector+'[open]'))return;
+    seen.add(i);
+    row.firstChild.textContent='✓';row.classList.add('visited');
+    row.setAttribute('aria-label',title+'，已查看。'+hint);
+    progress.textContent='已查看 '+seen.size+' / '+actions.length;
+    const next=rows.findIndex((_,j)=>!seen.has(j));
+    rows.forEach((b,j)=>b.classList.toggle('suggested',j===next));
+    if(next<0)leave.textContent='完成导览，继续编辑';
+   },'tour-step');
+   row.append(node('span','',String(i+1).padStart(2,'0')),node('strong','',title),node('small','',hint));
+   list.append(row);return row;
+  });
+  progress.textContent='已查看 0 / '+actions.length;
+  if(plan.days.some(d=>entries(d).length))rows[0].click();
+  requestAnimationFrame(()=>{if(guidePanel&&plan.days[active])revealDay(active);});
+ }
  const browseToggle=button('景点库',()=>togglePane(true),'wb2-browse');
  const catalogue=node('section','wb2-catalogue'),catalogueHead=node('header','wb2-pane-head');
  const keyword=node('input'),targetDay=node('select'),results=node('div','wb2-results'),total=node('span');
@@ -170,6 +213,10 @@
  keyword.addEventListener('input',()=>{results.scrollTop=0;filterSpots();});
  targetDay.addEventListener('change',()=>{active=Number(targetDay.value)-1;revealDay(active);listSpots();});
  function togglePane(wantLibrary){
+  if(guidePanel){
+   guidePanel.finish();
+   if(view.assistant&&browsing===wantLibrary)return;
+  }
   if(view.assistant&&browsing===wantLibrary){collapse('assistant');return;}
   browsing=wantLibrary;
   if(!view.assistant)collapse('assistant');else updateLayout();
@@ -266,6 +313,10 @@
  const replay=button('路线预演',()=>root.RoamRouteReplay.open(plan,route),'rp-open');
  top.prepend(browseToggle,assistantToggle,mapToggle,replay,button('旅行信息',()=>root.RoamJourneyUI.editMeta()),button('历史',()=>root.RoamJourneyUI.revisions()));
  function collapse(which){
+  if(guidePanel){
+   guidePanel.finish();
+   if(view[which])return;
+  }
   if(shell.classList.contains('map-wide'))fullMap(false);
   view[which]=!view[which];
   if(which==='map'&&desktop()){
@@ -282,8 +333,8 @@
   try{localStorage.setItem('roam.workbench.view',JSON.stringify(view));}catch{}
  }
  let layoutFrame=0;
- function updateLayout(){shell.classList.toggle('no-assistant',!view.assistant);shell.classList.toggle('no-map',!view.map);assistant.classList.toggle('is-browsing',browsing);assistant.setAttribute('aria-label',browsing?'景点库':'漫游助手对话');
-  assistantToggle.setAttribute('aria-pressed',String(view.assistant&&!browsing));
+ function updateLayout(){shell.classList.toggle('no-assistant',!view.assistant);shell.classList.toggle('no-map',!view.map);assistant.classList.toggle('is-browsing',browsing);assistant.setAttribute('aria-label',guidePanel?'行程导览':browsing?'景点库':'漫游助手对话');
+  assistantToggle.setAttribute('aria-pressed',String(view.assistant&&!browsing&&!guidePanel));
   browseToggle.setAttribute('aria-pressed',String(view.assistant&&browsing));
   if(view.assistant&&browsing)refreshCatalogue();
   mapToggle.setAttribute('aria-pressed',String(view.map));
@@ -404,9 +455,15 @@
  }
  function spanTime(low,high){return low===high?minutes(low):minutes(low)+' – '+minutes(high);}
  function openLocal(initial='',index=active){
-  root.RoamExperiences.open({initial,index,commit(next,label){
+  root.RoamExperiences.open({initial,index,commit(next,label,spot){
    if(!C().update(next,label))return false;
    chat.invalidate('已更新当地体验，请按最新行程重新讨论。');
+   const day=next.days.findIndex(d=>d.stops.includes(spot));
+   if(guidePanel&&day>=0){
+    active=day;
+    const card=[...world.children[day].querySelectorAll('.wb2-card')].find(n=>n.dataset.key===spot);
+    if(card)revealBoardItem(card);
+   }
    return true;
   }});
  }
@@ -527,6 +584,14 @@
   }
  }
  let revealFrame=0;
+ function revealBoardItem(target,leg=false){
+  revealDay(active);
+  const rect=target.getBoundingClientRect(),area=viewport.getBoundingClientRect();
+  const margin=leg?Math.min(122,area.height*.3):16;
+  if(rect.top<area.top+margin)pan.y+=area.top+margin-rect.top;
+  else if(rect.bottom>area.bottom-margin)pan.y+=area.bottom-margin-rect.bottom;
+  transform();
+ }
  function revealSelection(focus=false){
   cancelAnimationFrame(revealFrame);
   revealFrame=requestAnimationFrame(()=>{
@@ -534,12 +599,7 @@
    if(!selected){pan.y=18;revealDay(active);return;}
    const target=selectedTo?world.children[active]?.querySelector('.wb2-leg.selected'):currentCard();
    if(!target)return;
-   revealDay(active);
-   const rect=target.getBoundingClientRect(),area=viewport.getBoundingClientRect();
-   const margin=selectedTo?Math.min(122,area.height*.3):16;
-   if(rect.top<area.top+margin)pan.y+=area.top+margin-rect.top;
-   else if(rect.bottom>area.bottom-margin)pan.y+=area.bottom-margin-rect.bottom;
-   transform();
+   revealBoardItem(target,Boolean(selectedTo));
    if(focus)target.focus({preventScroll:true});
   });
  }
@@ -780,6 +840,7 @@
   $('#result-title').textContent=C().context().trip?.title||p.title||'我的旅行';const start=p.settings.startDate,end=M.dayDate(start,p.days.length-1);$('#wb-date').textContent=start?start.replaceAll('-','.')+'—'+end.slice(5).replace('-','.'):'日期待定';$('#wb-duration').textContent=p.days.length+'天'+Math.max(0,p.days.length-1)+'晚';$('#wb-undo').disabled=!root.RoamTripLibrary.hasHistory(tripId);
   root.RoamTravelBudget?.refresh();
   if(changedTrip){
+   guidePanel?.finish();
    if(mover.open)mover.close();
    keyword.value='';remaining.setAttribute('aria-pressed','false');targetDay.replaceChildren();
    if(results.childElementCount)requestAnimationFrame(()=>{results.scrollTop=0;});
@@ -825,5 +886,5 @@
   if(view.map&&mode==='single'&&viewport.clientWidth)revealDay(active);
   if(view.map)root.RoamWorkbenchMap?.resize();
  }).observe(viewport);
- root.RoamWorkbench={render,setDayRoutes,refreshLegs,invalidateRoutes,needsPath,selectDay:i=>daySelection(i),selectStop:(i,key)=>daySelection(i,key),renderMap:drawMap,renderPool,personalAdded,search,zoom,fit};updateLayout();const p=C().context().plan;if(p){render(p);if(view.map)C().ensureTraffic();}
+ root.RoamWorkbench={render,setDayRoutes,refreshLegs,invalidateRoutes,needsPath,selectDay:i=>daySelection(i),selectStop:(i,key)=>daySelection(i,key),renderMap:drawMap,renderPool,personalAdded,search,zoom,fit};updateLayout();const p=C().context().plan;if(p){render(p);startGuide(C().sampleGuideDay());if(view.map)C().ensureTraffic();}
 })(window);

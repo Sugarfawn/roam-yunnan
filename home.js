@@ -224,47 +224,83 @@
   $('#home-library').addEventListener('click',showTrips);
   // Load catalogue and planning rules only when a visitor requests a real example.
   const sample=$('#sample-trip'),sampleOpen=$('#sample-open'),info=$('#sample-info');
-  let example=null;
+  const guide=$('#sample-guide'),photo=$('#sample-photo'),credit=$('#sample-credit'),days=$('#sample-days');
+  let example=null,previewDay=0,previewId='';
   function savedExample(){
     library.refresh();
     return library.list().find(t=>t.sample==='dali-four'&&t.hasPlan);
   }
-  $('#home-demo').addEventListener('click',async()=>{
-    openDialog(sample);
-    sampleOpen.disabled=true;info.textContent='正在准备四天行程…';
+  function showDay(index){
+    previewDay=index;
+    const day=example.days[index],spots=day.stops.map(id=>window.RoamAttractions.get(id)).filter(Boolean);
+    const spot=spots.find(s=>window.RoamAttractionPhotos?.[s.id]?.licenseUrl)||spots[0];
+    const paint=window.RoamAttractionPhotos?.[spot?.id];
+    for(const [i,b] of [...days.querySelectorAll('button')].entries())b.setAttribute('aria-pressed',String(i===index));
+    $('#sample-day-label').textContent='DAY '+String(index+1).padStart(2,'0')+'　/　'+spots.length+' 个景点';
+    $('#sample-place').textContent=spot?.name||'自由安排';
+    $('#sample-description').textContent=spot?.intro||'可以在工作台补充这一天的地点。';
+    photo.hidden=credit.hidden=true;
+    if(paint?.licenseUrl){
+      photo.alt=spot.name;
+      photo.onload=()=>{photo.hidden=credit.hidden=false;};
+      photo.onerror=()=>{photo.hidden=credit.hidden=true;};
+      photo.src='/'+paint.src;
+      credit.textContent=paint.author+' · '+paint.license+' ↗';
+      credit.href=paint.source||paint.record;
+    }else{photo.removeAttribute('src');}
+    guide.textContent=spots.length?'从第 '+(index+1)+' 天开始导览 →':'开始导览 →';
+  }
+  async function preview(){
+    sampleOpen.disabled=guide.disabled=true;
+    info.textContent='正在准备行程…';
+    days.replaceChildren();photo.hidden=credit.hidden=true;
+    for(const id of ['#sample-day-label','#sample-place','#sample-description'])$(id).textContent='';
     try{
-      await Promise.all([import('./attractions.js?v=route-v2'),import('./travel-templates.js?v=route-v2'),import('./travel-rules.js?v=flow-1')]);
+      await Promise.all([
+        import('./attractions.js?v=route-v2'),import('./travel-templates.js?v=route-v2'),import('./travel-rules.js?v=flow-2'),
+        Promise.all([import('./dali-attraction-photos.js?v=phase-1-photos'),import('./attraction-photo-data.js?v=spot-photos-1')]).then(()=>import('./attraction-photos.js?v=spot-photos-1')).catch(()=>{})
+      ]);
       if(!sample.open)return;
-      example=window.RoamRules.generate({
+      const saved=savedExample();
+      previewId=saved?.id||'';
+      example=saved?library.get(saved.id).plan:window.RoamRules.generate({
         area:'erhai',days:4,pace:'standard',transport:'drive',planningMode:'manual',
         selected:['dali-old-city','dali-wuhua','dali-longkan','dali-panxi','dali-xizhou','dali-shuanglang','dali-xiaoputuo','dali-wenbi','dali-three-pagodas','dali-fengyangyi']
       });
-      example.planningMode='manual';
-      $('#sample-days').replaceChildren(...example.days.map((d,i)=>{
-        const li=document.createElement('li'),day=document.createElement('strong'),route=document.createElement('span');
+      if(!saved)example.planningMode='manual';
+      $('#sample-title').textContent=saved?saved.title:'大理 · 四天三晚';
+      days.replaceChildren(...example.days.map((d,i)=>{
+        const li=document.createElement('li'),b=document.createElement('button'),day=document.createElement('strong'),route=document.createElement('span');
+        b.type='button';b.onclick=()=>showDay(i);
         day.textContent='第 '+(i+1)+' 天';
-        route.textContent=d.stops.map(id=>window.RoamAttractions.get(id).name).join(' → ')||'自由安排';
-        li.append(day,route);return li;
+        route.textContent=d.stops.map(id=>window.RoamAttractions.get(id)?.name).filter(Boolean).join(' → ')||'自由安排';
+        b.append(day,route);li.append(b);return li;
       }));
-      const saved=savedExample();
-      info.textContent=saved?'上方是原始示例。继续编辑会打开你上次修改的副本。':'打开后会在本机保存独立副本。试试拖动景点、查看路线地图，再把行程导出为长图。';
-      sampleOpen.textContent=saved?'继续编辑我的副本 →':'打开示例工作台 →';
-      sampleOpen.disabled=false;
+      days.scrollTop=0;
+      showDay(Math.max(0,example.days.findIndex(d=>d.stops.length)));
+      info.textContent=saved?'正在预览上次保存的景点。住宿和自选地点可进入工作台查看。':'进入后在本机保存独立副本。导览包含路线预演、云南体验、行程体检和导出。';
+      sampleOpen.textContent=saved?'继续编辑':'直接编辑';
+      sampleOpen.disabled=guide.disabled=false;
     }catch{info.textContent='示例暂时无法加载，请刷新后再试。';}
-  });
-  sampleOpen.addEventListener('click',()=>{
+  }
+  $('#home-demo').addEventListener('click',()=>{openDialog(sample);preview();});
+  function startSample(guided){
     if(!example||sampleOpen.disabled)return;
     const saved=savedExample();
-    if(saved){location.assign(tripLink(saved));return;}
-    const id=library.id(),title='大理四天三晚 · 示例';
-    const plan={...example,tripId:id,title,createdAt:new Date().toISOString()};
-    if(!library.available()||!library.save({id,title,sample:'dali-four',mode:'manual',settings:plan.settings,plan})){
-      info.textContent='浏览器无法保存副本，请检查本地存储空间。';return;
+    if((saved?.id||'')!==previewId){preview();return;}
+    const id=saved?.id||library.id();
+    if(!saved){
+      const title='大理四天三晚 · 示例',plan={...example,tripId:id,title,createdAt:new Date().toISOString()};
+      if(!library.available()||!library.save({id,title,sample:'dali-four',mode:'manual',settings:plan.settings,plan})){
+        info.textContent='浏览器无法保存副本，请检查本地存储空间。';return;
+      }
     }
-    location.assign(tripLink({id,area:'erhai',hasPlan:true}));
-  });
-  window.addEventListener('pageshow',()=>{library.refresh();refreshResume();});
-  window.addEventListener('storage',e=>{if(!e.key||e.key==='roam.yunnan.journeys.v1'){library.refresh();refreshResume();if(shelf.open)showTrips();}});
+    location.assign(tripLink(saved||{id,area:'erhai',hasPlan:true})+(guided?'&guideDay='+(previewDay+1):''));
+  }
+  sampleOpen.onclick=()=>startSample(false);
+  guide.onclick=()=>startSample(true);
+  window.addEventListener('pageshow',()=>{library.refresh();refreshResume();if(sample.open)preview();});
+  window.addEventListener('storage',e=>{if(!e.key||e.key==='roam.yunnan.journeys.v1'){library.refresh();refreshResume();if(shelf.open)showTrips();if(sample.open)preview();}});
   refreshResume();
   $('#photo-credits').addEventListener('click', () => openDialog($('#credits-dialog')));
   $('#photo-credit-link').addEventListener('click', () => openDialog($('#credits-dialog')));

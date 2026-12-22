@@ -313,6 +313,11 @@
   }
   window.RoamJourneyController={
     ensureTraffic:()=>startTraffic(),
+    sampleGuideDay(){
+      if(activeTrip?.sample!=='dali-four'||activeTrip.id!==query.get('trip'))return 0;
+      const n=Number(query.get('guideDay'));
+      return Number.isInteger(n)&&n>0&&n<=plan?.days.length?n:0;
+    },
     setExperiences(spotId,ids){
       const choice=$$('input[name=spot]').find(n=>n.value===spotId);
       if(!choice)return;

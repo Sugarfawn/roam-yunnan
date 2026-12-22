@@ -159,7 +159,7 @@
             const next=add?root.RoamJourneyEdit.apply(ctx.plan,[{type:'add_stop',stopId:t.spot,toDay:day}],{assistant:true}):structuredClone(ctx.plan);
             if(select&&!next.settings.selected.includes(t.spot))next.settings.selected.push(t.spot);
             next.settings.experiences=[...ids];
-            if(!commit(next,(select?'添加':'移除')+'体验 · '+t.title))throw Error('未能保存体验，请核对行程。');
+            if(!commit(next,(select?'添加':'移除')+'体验 · '+t.title,t.spot))throw Error('未能保存体验，请核对行程。');
           }catch(e){notice.textContent=e.message;return;}
         }
         draw(false,select?'已选「'+t.title+'」 · '+spot.name+(edit?'已在地点清单中。':' · 第 '+(host||day)+' 天'):'已移除体验，景点仍保留。');

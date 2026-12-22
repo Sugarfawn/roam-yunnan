@@ -69,7 +69,7 @@
     return {points,legs};
   }
   let opened=null;
-  function open(plan,cache){
+  function open(plan,cache,startDay=1){
     if(opened?.open)return;
     const days=plan.days.map(day=>({day,list:F.entries(day,plan.settings)}));
     const steps=days.flatMap(({list},d)=>list.map((entry,i)=>({d,i,entry})));
@@ -347,7 +347,9 @@
     document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();},{signal:signal.signal});
     modal.onclick=e=>{if(e.target===modal)modal.close();};
     modal.onclose=()=>{pause();signal.abort();destroyMap();modal.remove();};
-    modal.showModal();select(0);
+    modal.showModal();
+    select(Math.max(0,steps.findIndex(s=>s.d===startDay-1)));
+    tabs.children[currentDay]?.focus({preventScroll:true});
     if(!reduced)toggle();
   }
   root.RoamRouteReplay=Object.freeze({open});
