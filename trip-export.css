@@ -37,6 +37,34 @@
 @media print{
  html:has(#tx-paper),body:has(>#tx-paper),body:has(>#tx-paper) #tx-paper[hidden]{display:block!important;overflow:visible!important;width:auto!important;height:auto!important;min-height:0!important;max-height:none!important;padding:0!important;margin:0!important;position:static!important;background:white!important;page:itinerary}
  body:has(>#tx-paper)>:not(#tx-paper),body:has(>#tx-paper)::before,body:has(>#tx-paper)::after,#trip-export::backdrop{display:none!important}
- #tx-paper svg{display:block;width:186mm;height:auto;margin:12mm auto 0;overflow:hidden;break-inside:avoid;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+ #tx-paper svg{display:block;width:210mm;height:auto;margin:0;overflow:hidden;break-inside:avoid;print-color-adjust:exact;-webkit-print-color-adjust:exact}
  #tx-paper svg+svg{break-before:page}
+}
+
+.tx-themes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0 12px}
+#trip-export .tx-themes button{padding:4px 4px 3px;border-color:#d7dfd2;font-size:13px}
+#trip-export .tx-themes button[aria-pressed=true]{background:#e5efe1;box-shadow:inset 0 0 0 1px #426e57;border-color:#426e57;color:#204831;font-weight:600}
+.tx-themes button:before{content:'';display:block;height:32px;border-radius:4px;margin-bottom:3px;background:var(--tx-photo) center 45%/cover}
+.tx-themes [data-style=art]:before{background:radial-gradient(circle at 67% 34%,#efa863 0 4px,transparent 5px),linear-gradient(155deg,transparent 58%,#447565 59%),linear-gradient(22deg,#96b497 47%,#f4eddd 48%)}
+.tx-themes [data-style=ink]:before{background:linear-gradient(#333,#333) 8px 6px/40% 3px no-repeat,repeating-linear-gradient(#a3a3a3 0 1px,transparent 1px 6px) 8px 14px/75% 14px no-repeat,#fff;border:1px solid #e2e2df;box-sizing:border-box}
+.tx-range{width:100%;font:inherit;color:#2c4d40;background:white;border:1px solid #cfd9cd;border-radius:7px;padding:7px 10px}
+#trip-export .tx-info{margin:5px 0 16px}
+#trip-export aside h3{font-size:16px}
+@media(max-height:780px){
+ #trip-export aside{padding:14px 18px}
+ #trip-export label{padding:4px 0}
+ .tx-themes{margin:7px 0 9px}
+ #trip-export .tx-info{margin-bottom:10px}
+ #trip-export .tx-privacy{margin:7px 0 10px}
+}
+
+#trip-export label[hidden]{display:none}
+@media(max-height:660px){
+ #trip-export header{height:48px}
+ .tx-layout{height:calc(94dvh - 48px)}
+ #trip-export aside{padding:10px 16px}
+ #trip-export button.tx-save{padding:9px}
+ #trip-export .tx-info{margin-bottom:6px}
+ .tx-themes button:before{height:24px}
+ #trip-export .tx-actions button{padding:7px}
 }
