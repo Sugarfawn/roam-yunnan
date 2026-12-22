@@ -1,0 +1,58 @@
+/* Desktop assistant dialogs share the same stop and timing display. */
+.wb2-chat-form .wb2-compose-hint{position:absolute;bottom:10px;left:10px;padding:7px 12px;border:1px solid #d7e3d5;border-radius:18px;font-size:13px;color:#355b44;background:#f3f7ef;cursor:pointer}
+.wb2-compose-hint:before{content:'＋';margin-right:4px}
+.wb2-chat-form .wb2-compose-hint:hover{background:#e2eedc}
+dialog.cr-dialog{width:min(862px,92vw);margin:auto;padding:0;border:0;border-radius:18px;color:#244534;background:#f9faf5;box-shadow:0 20px 80px #122b2455;font-size:14px;line-height:1.55}
+.cr-dialog::backdrop{background:#122e28a1}
+.cr-wrap{display:flex;flex-direction:column;max-height:90vh}
+.cr-dialog .cr-wrap>header,.cr-dialog footer{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 26px;background:#fffefa;flex:none}
+.cr-wrap>header{border-bottom:1px solid #e1e6dd}
+.cr-dialog h2,.cr-dialog h3,.cr-dialog p{margin:0;letter-spacing:0;color:inherit}
+.cr-dialog h2{font-size:21px;font-weight:600}
+.cr-dialog h3{font-size:16px;font-weight:600}
+.cr-dialog button{cursor:pointer;font:inherit;color:inherit}
+.cr-dialog button:focus-visible{outline:2px solid #b58038;outline-offset:-2px}
+.cr-dialog button.cr-close{background:#eef2e9;border-radius:50%;border:none;font-size:22px;width:32px;height:32px;line-height:1;padding:0}
+.cr-body{padding:18px 26px 24px;overflow:auto;min-height:0;overscroll-behavior:contain;scrollbar-width:thin}
+.cr-dialog .cr-total{color:#516856;font-size:14px}
+.cr-day{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px;margin-top:17px}
+.cr-day h3{grid-column:1/-1}
+.cr-old,.cr-new,.cr-changes{background:#fffefa;border:1px solid #e1e6de;border-radius:12px;padding:14px 16px}
+.cr-new{background:#edf5e9;border-color:#cedfc8}
+.cr-intro{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.cr-dialog .cr-intro strong{font-size:15px;font-weight:600}
+.cr-intro span,.cr-dialog .cr-meta,.cr-dialog footer small{font-size:13px;color:#526958}
+.cr-dialog .cr-meta,.cr-dialog .cr-warning,.cr-dialog .cr-reason{margin-top:10px;overflow-wrap:anywhere;white-space:pre-line}
+.cr-dialog .cr-warning{font-size:13px;line-height:1.65;color:#8b5426}
+.cr-dialog .cr-reason{line-height:1.75}
+.cr-dialog .cr-stops{list-style:none;padding:0;margin:10px 0 0;counter-reset:stop}
+.cr-stops li{display:flex;align-items:center;gap:7px;padding:6px 0;counter-increment:stop;overflow-wrap:anywhere}
+.cr-stops li:before{content:counter(stop);border-radius:50%;background:#e7ece3;color:#43634c;text-align:center;width:21px;line-height:21px;flex:none;font-size:12px}
+.cr-new .cr-stops li:before{background:#d4e6d1}
+.cr-stops li:only-child:not(:has(span)):before{display:none}
+.cr-stops time{font-variant-numeric:tabular-nums;font-size:12px;color:#5a695b;white-space:nowrap}
+.cr-stops small{margin-left:auto;flex:none;color:#884f1e;background:#f9ead6;padding:2px 7px;border-radius:5px;font-size:12px}
+.cr-new .cr-stops small{background:#cde5c8;color:#1e5133}
+.cr-changes{margin-top:17px}
+.cr-changes div{display:grid;grid-template-columns:100px 1fr 24px 1fr;gap:12px;align-items:start;padding:7px 0;overflow-wrap:anywhere}
+.cr-changes div+div{border-top:1px solid #e5eadf}
+.cr-changes div span:last-child{color:#205836;font-weight:600}
+.cr-dialog footer{border-top:1px solid #d9e4d7}
+.cr-dialog footer .wb2-proposal-actions{display:flex;gap:8px;flex:none}
+.cr-dialog footer button,.cr-choices button{border:1px solid #d2ddcc;background:white;border-radius:8px;color:#30533d;padding:9px 15px;font-size:14px}
+.cr-dialog footer button.primary{order:1;background:#285841;color:white}
+.cr-dialog footer button.primary:disabled{opacity:.45;cursor:default}
+.cr-dialog footer button:last-child{border:1px solid #cfdbc9;padding:9px 15px}
+.cr-dialog .cr-alert{background:#fbefda;color:#7e4b1c;padding:9px 12px;border-radius:7px;margin-top:10px}
+.cr-question .cr-body{display:grid;grid-template-columns:155px minmax(0,1fr);gap:22px;padding:0;overflow:hidden;height:min(416px,65vh)}
+.cr-question nav{display:flex;flex-direction:column;gap:6px;border-right:1px solid #dbe4d7;overflow:auto;padding:18px 12px;scrollbar-width:thin}
+.cr-question nav button{display:flex;align-items:center;justify-content:space-between;background:transparent;padding:11px 12px;gap:8px;border:0;border-radius:9px}
+.cr-question nav button strong{font-weight:500}
+.cr-question nav button span{font-size:12px}
+.cr-question nav button:hover,.cr-choices button:hover{background:#e4ecdf}
+.cr-question nav button[aria-pressed=true]{color:#fff;background:#315d48}
+.cr-question section{overflow:auto;padding:24px 26px 20px 0;overscroll-behavior:contain;scrollbar-width:thin}
+.cr-question .cr-intro strong{font-size:18px}
+.cr-question .cr-stops{background:#fffefa;border:1px solid #dee6d9;border-radius:12px;padding:10px 16px}
+.cr-choices{display:flex;gap:9px;margin-top:18px;flex-wrap:wrap}
+.cr-choices button{background:#eef4e8}

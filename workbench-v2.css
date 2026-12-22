@@ -202,7 +202,6 @@
  .wb2-chat-form{margin:10px 12px 14px;padding:11px 12px 46px;border-color:#cddaca;box-shadow:0 3px 10px #1a30210a}
  .wb2-chat-form:focus-within{border-color:#588161;box-shadow:0 0 0 2px #e1ebde}
  .wb2-chat-form textarea{font-size:14px;line-height:1.65}
- .wb2-compose-hint{position:absolute;left:12px;bottom:16px;font-size:11px;color:#65765e}
  .wb2-chat-form .wb2-send,.wb2-chat-form .wb2-stop{font-size:13px}
  .wb2-chat-form .wb2-send:disabled{opacity:1;background:#e4eddf;color:#49654c}
  .wb2-chat-form .wb2-stop{color:#885223;background:#f7efe4;padding:7px 12px;border-radius:20px}
@@ -217,15 +216,9 @@
  .wb2-proposal ul{font-size:13px;line-height:1.65;margin:7px 0 12px}
  .wb2-proposal .wb2-proposal-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px}
  .wb2-proposal.inactive .wb2-proposal-actions{display:none}
- .wb2-diff:not([hidden])+.wb2-proposal-actions{position:sticky;bottom:-4px;background:#f6f7ef;border-top:1px solid #dce3d3;padding:8px 0 4px}
  .wb2-proposal button{padding:8px 3px;font-size:13px;color:#38553a;border-radius:6px}
  .wb2-proposal-actions button:last-child{grid-column:1/-1;background:none;border:none;padding:5px}
  .wb2-proposal button:hover{box-shadow:inset 0 0 0 1px #5d7958}
- .wb2-diff section{padding:10px 0;border-top:1px solid #dce3d3}
- .wb2-diff p{display:flex;align-items:start;gap:8px;line-height:1.7;font-size:13px;color:#596856;margin:7px 0 0;white-space:pre-line}
- .wb2-diff p span:first-child{flex:none;font-size:12px;border-radius:4px;padding:1px 5px;background:#e5e8df}
- .wb2-diff p:last-child{color:#1f593b}
- .wb2-diff p:last-child span:first-child{background:#d4e9d2}
 }
 
 /* The itinerary remains navigable while road data or the basemap is unavailable. */
