@@ -7,6 +7,7 @@
  const button=(label,fn,cls='')=>{const b=node('button',cls,label);b.type='button';b.addEventListener('click',fn);return b;};
  // Keep button text for accessible names and for the original narrow layout.
  const paths={
+  find:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0zm-2 5 6 6',
   library:'M3 4h7v7H3z M14 4h7v7h-7z M3 15h7v5H3z M14 15h7v5h-7z',
   assist:'M10 3Q10 11 2 12Q10 13 10 21Q11 13 19 12Q11 11 10 3Z M19 2v5m-2.5-2.5h5',
   map:'M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15m6-12v15',
@@ -100,6 +101,7 @@
  jump.setAttribute('aria-label','跳到指定日期');
  jump.addEventListener('change',()=>{
   if(!jump.value)return;
+  if(jump.value==='find'){jump.value='';openFinder();return;}
   const index=Number(jump.value)-1;
   jump.value='';pan.y=18;
   if(view.map)daySelection(index);
@@ -120,7 +122,7 @@
   const key=labels.join('|');
   if(jump.dataset.key===key)return;
   jump.dataset.key=key;
-  jump.replaceChildren(new Option('跳转日期',''),...labels.map((label,i)=>new Option(label,String(i+1))));
+  jump.replaceChildren(new Option('跳转日期',''),new Option('查找站点…','find'),...labels.map((label,i)=>new Option(label,String(i+1))));
  }
  timeline.append(jump,prev,track,position,nextDay);canvas.append(timeline);timeline.hidden=true;
  function slide(direction){pan.x+=direction*312*scale;transform();}
@@ -208,6 +210,111 @@
   if(!listMode)requestAnimationFrame(()=>root.RoamWorkbenchMap?.resize());
  },'wb2-list-toggle');
  expand.before(listToggle);
+ // Find an existing stop across the whole trip, independently of the map's day filter.
+ const finder=node('dialog','wb-find');
+ finder.setAttribute('aria-label','查找行程站点');
+ const findButton=withIcon(button('查找站点',openFinder,'wb-find-button'),'find');
+ findButton.setAttribute('aria-haspopup','dialog');
+ if(desktop()){
+  listToggle.before(findButton);
+  document.body.append(finder);
+ }
+ const findHead=node('header'),findQuery=node('input'),findRows=node('div','wb-find-rows');
+ const findClose=button('×',()=>finder.close());
+ findClose.setAttribute('aria-label','关闭查找');
+ findHead.append(node('h2','','查找行程站点'),findClose);
+ const findCount=node('span'),findBar=node('div','wb-find-bar');
+ findCount.setAttribute('role','status');
+ const missingOnly=button('仅看待定位',()=>{
+  missingOnly.setAttribute('aria-pressed',String(missingOnly.getAttribute('aria-pressed')!=='true'));
+  filterStops();findQuery.focus();
+ });
+ findBar.append(findCount,missingOnly);
+ findQuery.type='search';findQuery.autocomplete='off';
+ findQuery.placeholder='搜索名称、片区或日期，例如 喜洲、海西、5月12日';
+ findQuery.setAttribute('aria-label','搜索行程站点');
+ findQuery.setAttribute('role','combobox');findQuery.setAttribute('aria-expanded','true');
+ findRows.id='wb-find-results';findRows.setAttribute('role','listbox');
+ findRows.setAttribute('aria-label','匹配的站点');
+ findQuery.setAttribute('aria-controls',findRows.id);
+ finder.append(findHead,findQuery,findBar,findRows,node('footer','','↑ ↓ 选择站点　 Enter 定位到行程　 Esc 关闭'));
+ let findItems=[],findIndex=-1;
+ function openFinder(){
+  if(!plan||finder.open)return;
+  findQuery.value='';missingOnly.setAttribute('aria-pressed','false');
+  indexStops(mapDays());
+  finder.showModal();findQuery.focus();
+ }
+ function indexStops(days){
+  const items=[];
+  for(const day of days){
+   const n=day.dayNumber,date=M.dayDate(plan.settings.startDate,n-1);
+   const dateText=date?date.slice(5).replace('-','/'):'';
+   const chineseDate=date?Number(date.slice(5,7))+'月'+Number(date.slice(8))+'日':'';
+   const located=new Set(day.points.map(p=>p.key));
+   day.list.forEach((e,i)=>{
+    const name=e.name+(e.role==='start'?' · 出发':e.role==='end'?' · 返回':'');
+    const zone=e.spot?.zone||e.place?.address||'自选地点';
+    const title='第 '+n+' 天',time=plan.days[n-1].timings?.[e.key]?.start;
+    const detail=[dateText,'第 '+(i+1)+' 站',time,zone].filter(Boolean).join(' · ');
+    const text=[title,date,chineseDate,name,detail,e.place?.name].join(' ').replace(/\s/g,'').toLowerCase();
+    items.push({n,name,detail,text,key:e.key,located:located.has(e.key),color:day.color});
+   });
+  }
+  if(finder.open&&JSON.stringify(items)===JSON.stringify(findItems))return;
+  const previous=finder.open&&findRows.children[findIndex]?.item;
+  findItems=items;filterStops(previous);
+ }
+ function filterStops(previous){
+  const words=findQuery.value.trim().toLowerCase().replace(/第\s*(\d+)\s*天/g,'第$1天').replace(/day\s*(\d+)/g,'第$1天').split(/\s+/);
+  const only=missingOnly.getAttribute('aria-pressed')==='true';
+  const items=findItems.filter(x=>(!only||!x.located)&&words.every(w=>x.text.includes(w)));
+  findCount.textContent='全程 '+findItems.length+' 站 · 匹配 '+items.length+' 站';
+  findRows.replaceChildren(...items.map((item,i)=>{
+   const row=button('',()=>{
+    finder.close();daySelection(item.n-1,item.key);
+    if(!shell.classList.contains('map-wide'))revealSelection(true);
+   });
+   row.item=item;
+   row.id='wb-find-'+i;row.tabIndex=-1;row.setAttribute('role','option');
+   row.setAttribute('aria-selected','false');
+   row.style.setProperty('--day',item.color);
+   const copy=node('span');
+   copy.append(node('strong','',item.name),node('small','',item.detail));
+   row.append(node('b','','第 '+item.n+' 天'),copy,node('small',item.located?'':'missing',item.located?'已定位':'待定位'));
+   return row;
+  }));
+  findRows.scrollTop=0;findIndex=-1;findQuery.removeAttribute('aria-activedescendant');
+  if(!items.length){
+   findRows.append(node('p','',!findItems.length?'还没有安排站点。':only?'没有匹配的待定位站点，可关闭筛选查看全部。':'未找到站点，试试更短的名称或日期。'));
+  }else{
+   const index=previous?items.findIndex(x=>x.key===previous.key&&x.n===previous.n):0;
+   highlightResult(Math.max(0,index));
+  }
+ }
+ function highlightResult(index){
+  findRows.children[findIndex]?.setAttribute('aria-selected','false');
+  findIndex=index;
+  const row=findRows.children[index];
+  row.setAttribute('aria-selected','true');findQuery.setAttribute('aria-activedescendant',row.id);
+  if(finder.open)row.scrollIntoView({block:'nearest'});
+ }
+ findQuery.oninput=()=>filterStops();
+ findQuery.onkeydown=event=>{
+  if(event.isComposing)return;
+  if(event.key==='Escape'){
+   event.preventDefault();event.stopPropagation();finder.close();return;
+  }
+  if(findIndex<0)return;
+  if(event.key==='Enter'){event.preventDefault();findRows.children[findIndex].click();}
+  if(event.key==='ArrowDown'||event.key==='ArrowUp'){
+   event.preventDefault();
+   highlightResult(Math.max(0,Math.min(findRows.childElementCount-1,findIndex+(event.key==='ArrowDown'?1:-1))));
+  }
+ };
+ finder.onclick=e=>{if(e.target===finder)finder.close();};
+ finder.onclose=()=>{if(!finder.open){findItems=[];findRows.replaceChildren();findQuery.value='';}};
+
  stage.append(map,stops);mapPanel.append(mh,mapTabs,mapStatus,stage,focusBox);
  // Keep legacy hooks for save, history and generation; only this module renders the result.
  const top=$('.wb-actions');const assistantToggle=button('AI 助手',()=>togglePane(false)),mapToggle=button('路线地图',()=>collapse('map'));
@@ -906,13 +1013,16 @@
   }
   showMapState();
  }
- function drawMap(){
-  if(!plan||!view.map)return;
-  const days=plan.days.map((d,i)=>{
+ function mapDays(){
+  return plan.days.map((d,i)=>{
    const r=route(d),list=entries(d);
    const points=r?.points||list.map(e=>({key:e.key,index:e.indexInDay,name:e.name,poi:e.type==='personal'?e.place:plan.settings.poiBindings?.[e.id]})).filter(x=>x.poi?.coordinates);
    return{dayNumber:i+1,color:colors[i%4],list,points,legs:r?.legs||[]};
   });
+ }
+ function drawMap(){
+  if(!plan||!view.map)return;
+  const days=mapDays();
   updateMapPanel(days);
   const token=++mapDraw;
   if(map.dataset.state==='error')return;
@@ -930,6 +1040,7 @@
  function render(p){if(!p||$('#result-section').hidden)return;const changedTrip=tripId!==(p.tripId||C().context().trip?.id);plan=p;tripId=p.tripId||C().context().trip?.id||p.settings.area;active=Math.min(active,p.days.length-1);for(const [n,c] of cache)if(!p.days[n-1]||c.fingerprint!==F.fingerprint(p.days[n-1],p.settings))cache.delete(n);
   $('#result-title').title=$('#result-title').textContent=C().context().trip?.title||p.title||'我的旅行';const start=p.settings.startDate,end=M.dayDate(start,p.days.length-1);$('#wb-date').textContent=start?start.replaceAll('-','.')+'—'+end.slice(5).replace('-','.'):'日期待定';$('#wb-duration').textContent=p.days.length+'天'+Math.max(0,p.days.length-1)+'晚';$('#wb-undo').disabled=!root.RoamTripLibrary.hasHistory(tripId);
   root.RoamTravelBudget?.refresh();
+  if(finder.open)finder.close();
   if(changedTrip){
    guidePanel?.finish();
    canvas.classList.remove('compact');compact.setAttribute('aria-pressed','false');compact.title='紧凑视图 · 收起卡片操作与备注';
@@ -945,6 +1056,7 @@
  function setDayRoutes(p,number,points,legs){if(p!==plan)return;cache.set(number,{points,legs,loadedAt:Date.now(),fingerprint:F.fingerprint(p.days[number-1],p.settings)});refreshLegs(number);
   if(!drag&&world.children[number-1])world.children[number-1]._key=columnKey(p.days[number-1]);
   markRisks();root.RoamTripReview.refresh(number);root.RoamTripWeather.sync(p,world);
+  if(finder.open)indexStops(mapDays());
   if(mode==='all'||active===number-1)scheduleMap();}
  let mapFrame=0;
  function scheduleMap(){

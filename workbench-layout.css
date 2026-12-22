@@ -128,3 +128,33 @@
  .wb-date,.wb-duration{font-size:11px}
  .wb-duration{padding-left:5px}
 }
+
+@media(min-width:951px){
+ .wb2-map-panel .wb2-pane-head .wb-find-button{display:inline-flex;align-items:center;justify-content:center;gap:4px;background:#eef4eb;border:1px solid #d5e2d4;height:30px}
+ @container(max-width:420px){
+  .wb2-map-panel .wb2-pane-head .wb-find-button{width:29px;padding:0;gap:0;font-size:0}
+ }
+}
+.wb-find{width:min(570px,90vw);margin:auto;padding:0;border:none;border-radius:16px;color:#214636;background:#fcfcf8;font:14px/1.5 "Microsoft YaHei",sans-serif;box-shadow:0 24px 78px #16342440}
+.wb-find[open]{display:flex;flex-direction:column;max-height:86vh}
+.wb-find::backdrop{background:#09251f85}
+.wb-find header,.wb-find-bar{display:flex;align-items:center;justify-content:space-between;padding:18px 22px 14px;gap:12px}
+.wb-find h2{font-size:19px;margin:0;font-weight:600}
+.wb-find button{border:0;font:inherit;cursor:pointer;color:inherit}
+.wb-find header button{background:#edf2ea;font:22px/1 Arial;border-radius:50%;width:30px;height:30px}
+.wb-find input{margin:0 22px;padding:11px 13px;border:1px solid #c8d6c5;border-radius:8px;background:white;font:inherit;color:inherit;width:auto}
+.wb-find :focus-visible{outline:2px solid #4a765b;outline-offset:1px}
+.wb-find-bar{padding-block:12px 8px;font-size:13px;color:#526555}
+.wb-find-bar button{background:#eff2ec;border-radius:20px;padding:6px 13px}
+.wb-find-bar button[aria-pressed=true]{color:white;background:#2f5945}
+.wb-find-rows{overflow:auto;overscroll-behavior:contain;padding:2px 14px 10px;max-height:49vh;scrollbar-width:thin}
+.wb-find-rows button{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:11px 10px;border-radius:9px;background:transparent;border:1px solid transparent}
+.wb-find-rows button:hover{background:#f0f3eb}
+.wb-find-rows button[aria-selected=true]{background:#e7f0e4;border-color:#a5c2a3}
+.wb-find-rows b{border-left:3px solid var(--day);padding-left:8px;font-size:13px;font-weight:500;white-space:nowrap}
+.wb-find-rows span{display:grid;gap:2px;flex:1;min-width:0;overflow-wrap:anywhere}
+.wb-find-rows small{font-size:12px;color:#546854;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wb-find-rows small.missing{color:#97541f}
+.wb-find-rows strong{font-weight:600;font-size:15px}
+.wb-find-rows p{padding:25px 10px;text-align:center}
+.wb-find footer{font-size:12px;color:#607060;background:#f2f5ed;padding:12px 22px}
