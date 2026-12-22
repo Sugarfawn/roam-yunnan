@@ -1,0 +1,54 @@
+.lx-open,.lx-card{display:none}
+@media(min-width:951px){
+ .wb2-pane-head button.lx-open,.planner-workspace .place-mode-tabs button.lx-open{display:inline-flex;align-items:center;white-space:nowrap;font-size:12px;line-height:1.5;font-weight:500;color:#784a21;background:#f8ead1;border:1px solid #e6cfab;border-radius:7px;padding:5px 10px}
+ .wb2-pane-head button.lx-open:hover,.planner-workspace .place-mode-tabs button.lx-open:hover{background:#f2dfba}
+ .wb2-card button.lx-card{display:block;width:100%;text-align:left;margin:7px 0 0;padding:6px 9px;border:none;background:#f9efdf;color:#7a4a23;font-size:12px;line-height:1.6;border-radius:6px;cursor:pointer}
+ .wb2-card button.lx-card:before{content:'体验 · '}
+}
+.rp-dialog .lx-replay{font-weight:600;color:#80521e}
+.lx-dialog{width:min(960px,94vw);max-height:94vh;background:#fbfbf6;color:#213f32;border:none;border-radius:19px;margin:auto;padding:0;box-shadow:0 22px 80px #0e271e52;font-size:14px;line-height:1.6}
+.lx-dialog::backdrop{background:#11281f85}
+.lx-wrap{padding:21px 25px;display:grid;gap:15px}
+.lx-dialog p,.lx-dialog h2,.lx-dialog h3{margin:0;color:inherit}
+.lx-head,.lx-filters,.lx-actions,.lx-foot{display:flex;align-items:center;gap:10px}
+.lx-head h2{font-size:23px;letter-spacing:.04em}
+.lx-dialog button,.lx-dialog select{font:inherit;color:#355742;background:#fff;border:1px solid #d6e1d3;border-radius:8px;padding:8px 14px;white-space:nowrap;cursor:pointer}
+.lx-dialog button:hover{border-color:#71967d}
+.lx-dialog select{font-size:13px;padding:7px 12px}
+.lx-dialog .lx-close{margin-left:auto;font-size:23px;background:none;border:none;line-height:1;padding:5px 10px}
+.lx-dialog .lx-tab{padding:6px 16px;border-radius:25px;font-size:13px}
+.lx-dialog .lx-tab[aria-pressed=true],.lx-dialog .lx-primary{background:#23553d;border-color:transparent;color:white}
+.lx-dialog .lx-primary:hover{background:#163d2a}
+.lx-body{display:grid;grid-template-columns:34% minmax(0,1fr);gap:18px;height:clamp(320px,calc(93vh - 216px),545px)}
+.lx-list,.lx-copy{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#c4cfbf transparent}
+.lx-list{display:flex;flex-direction:column;gap:8px;padding-right:5px}
+.lx-dialog .lx-item{display:grid;text-align:left;align-items:center;column-gap:11px;row-gap:3px;grid-template-columns:auto 1fr;padding:12px;white-space:normal;background:#fffefa;border-radius:11px}
+.lx-dialog .lx-item[aria-pressed=true]{background:#e8f0e3;border-color:#719376}
+.lx-item small{grid-row:span 2;font-size:12px;padding:6px;color:#86582e;background:#f7ebd7;border-radius:6px}
+.lx-item strong{font-size:14px;line-height:1.5}
+.lx-item span{color:#596e59;font-size:12px}
+.lx-detail{display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden;background:#fffefa;border-radius:13px;border:1px solid #dbe4d6}
+.lx-photo{position:relative;height:42%;flex:none;overflow:hidden;background:#38664e}
+.lx-photo img{display:block;width:100%;height:100%;object-fit:cover}
+.lx-photo span,.lx-credit{position:absolute;background:#122c20cc;border-radius:6px;padding:4px 9px;color:white;bottom:12px;font-size:12px}
+.lx-photo span{left:14px}
+.lx-credit{right:14px;text-decoration:none;font-size:10px;white-space:nowrap;overflow:hidden;max-width:50%;text-overflow:ellipsis}
+.lx-copy{padding:14px 20px;flex:1;min-height:0}
+.lx-copy h3{font-size:21px}
+.lx-copy p{margin:8px 0}
+.lx-copy .lx-why{font-size:13px;color:#386749;font-weight:600;margin:3px 0}
+.lx-copy .lx-tip,.lx-foot .lx-message{font-size:13px;color:#596b5a}
+.lx-source{color:#805527;text-decoration:underline;text-underline-offset:3px;font-size:12px}
+.lx-actions{border-top:1px solid #e2e6d9;justify-content:flex-end;padding:12px 18px}
+.lx-actions span,.lx-actions select{margin-right:auto;font-size:13px}
+.lx-dialog .lx-remove{color:#885136}
+.lx-dialog .lx-reset{margin:auto}
+.lx-foot button{margin-left:auto}
+@media(max-height:725px){
+ .lx-wrap{gap:10px;padding:14px 20px}
+ .lx-body{height:clamp(290px,calc(93vh - 179px),495px)}
+ .lx-photo{height:36%}
+ .lx-copy{padding:10px 16px}
+ .lx-copy h3{font-size:19px}
+ .lx-actions{padding:9px 14px}
+}

@@ -139,6 +139,8 @@
       const meta=[group(d),dateText(d),(i+1)+' / '+list.length+' 站'].filter(Boolean).join('　');
       const desc=day.timings?.[e.key]?.note||e.spot?.intro||e.place?.address||'已确认的自选地点';
       details.replaceChildren(el('div','rp-meta',meta),el('h3','',e.name),el('strong','rp-stay',stay(day,e)),el('p','',desc));
+      const ideas=root.RoamExperiences?.forSpot(plan.settings,e.id)||[];
+      if(ideas.length)details.lastChild.before(el('p','lx-replay','云南体验 · '+ideas.map(t=>t.title).join('、')));
       details.scrollTop=0;
       chips.forEach((chip,j)=>chip.setAttribute('aria-current',String(j===at)));
       tabs.childNodes.forEach((tab,j)=>tab.setAttribute('aria-pressed',String(j===d)));

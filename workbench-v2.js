@@ -21,7 +21,7 @@
  shell.className='wb2-shell';shell.replaceChildren();
  const assistant=node('aside','wb2-assistant'),canvas=node('section','wb2-canvas'),mapPanel=node('aside','wb2-map-panel');shell.append(assistant,canvas,mapPanel);
  assistant.setAttribute('aria-label','漫游助手对话');canvas.setAttribute('aria-label','可缩放行程画布');
- const ah=node('header','wb2-pane-head');ah.append(node('strong','','✦ 漫游助手'),button('收起',()=>collapse('assistant')));
+ const ah=node('header','wb2-pane-head');ah.append(node('strong','','✦ 漫游助手'),button('云南体验',()=>openLocal(),'lx-open'),button('收起',()=>collapse('assistant')));
  const chatList=node('div','wb2-chat-list'),profile=node('details','wb2-profile'),quick=node('div','wb2-quick'),chatForm=node('form','wb2-chat-form'),input=node('textarea');input.placeholder='告诉我你的想法，例如：带父母出游，第二天少走一点路';input.rows=3;input.maxLength=2000;
  const send=node('button','wb2-send','发送');send.type='submit';const stop=node('button','wb2-stop','停止回复');stop.type='button';stop.hidden=true;chatForm.append(input,stop,send);assistant.append(ah,profile,chatList,quick,chatForm);
  const ch=node('header','wb2-canvas-head'),tools=node('div','wb2-zoom-tools'),zoomLabel=node('span','','100%');tools.append(button('−',()=>zoom(scale-.1)),zoomLabel,button('＋',()=>zoom(scale+.1)),button('适合窗口',fit));
@@ -155,7 +155,7 @@
  const keyword=node('input'),targetDay=node('select'),results=node('div','wb2-results'),total=node('span');
  keyword.type='search';keyword.placeholder='搜索景点或片区';keyword.setAttribute('aria-label',keyword.placeholder);
  targetDay.setAttribute('aria-label','添加到哪一天');
- catalogueHead.append(node('strong','','景点库'),total,button('收起',()=>togglePane(true)));
+ catalogueHead.append(node('strong','','景点库'),total,button('云南体验',()=>openLocal(),'lx-open'),button('收起',()=>togglePane(true)));
  const filters=node('div','wb2-filters');
  const remaining=button('只看未安排',()=>{
   remaining.setAttribute('aria-pressed',String(remaining.getAttribute('aria-pressed')!=='true'));
@@ -403,6 +403,13 @@
   return (h?h+'小时':'')+(m||!h?m+'分钟':'');
  }
  function spanTime(low,high){return low===high?minutes(low):minutes(low)+' – '+minutes(high);}
+ function openLocal(initial='',index=active){
+  root.RoamExperiences.open({initial,index,commit(next,label){
+   if(!C().update(next,label))return false;
+   chat.invalidate('已更新当地体验，请按最新行程重新讨论。');
+   return true;
+  }});
+ }
  function openWeather(index){
   root.RoamTripWeather.open(index,(next,n)=>{
    if(!C().update(next,'天气调整 · 第 '+n+' 天'))return false;
@@ -571,6 +578,10 @@
   heading.append(copy);
   if(entry.type==='attraction')heading.append(root.RoamSpotDetails.button(entry.spot));
   n.append(heading);
+  if(entry.type==='attraction'){
+   const ideas=root.RoamExperiences.forSpot(plan.settings,entry.id);
+   if(ideas.length)n.append(button(ideas.map(t=>t.title).join(' · '),()=>openLocal(ideas[0].id,day.dayNumber-1),'lx-card'));
+  }
   const detail=plan.ai?.dayNotes?.find(d=>d.dayNumber===day.dayNumber)?.stopNotes?.find(x=>x.id===entry.id);if(detail)n.append(node('p','wb2-stop-tip',(detail.period?detail.period+' · ':'')+detail.note));if(t?.note)n.append(node('p','wb2-stop-tip',t.note));
   const actions=node('div','wb2-card-actions');actions.append(button('时间 / 备注',()=>{C().setActiveDay(day.dayNumber-1);root.RoamJourneyUI.openTiming(entry.key);}));
   if(done)actions.append(button('已完成',()=>openOuting(day.dayNumber-1)));
@@ -605,7 +616,7 @@
  const weekday=new Intl.DateTimeFormat('zh-CN',{weekday:'long'});
  function columnKey(day){
   const {traffic,assessment,...content}=day;
-  return JSON.stringify([tripId,plan.planningMode,plan.settings.startDate,content,
+  return JSON.stringify([tripId,plan.planningMode,plan.settings.startDate,content,day.stops.map(id=>root.RoamExperiences.forSpot(plan.settings,id).map(t=>t.id)),
    root.RoamPersonalPlaces.forDay(plan.settings,day.dayNumber),day.stops.map(id=>!!plan.settings.poiBindings?.[id]),
    plan.lockedDays?.includes(day.dayNumber),plan.ai?.dayNotes?.find(n=>n.dayNumber===day.dayNumber)]);
  }

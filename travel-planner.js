@@ -21,7 +21,10 @@
     const additional=$$('input[name=additional-area]:checked').map(x=>x.value);
     return R.normalize({...settings,aiProfile,area:$('#plan-area').value,areas:additional,days:$('input[name=days]:checked')?.value,pace:$('input[name=pace]:checked')?.value,transport:$('input[name=transport]:checked')?.value,preferences:$$('input[name=preference]:checked').map(x=>x.value),selected:$$('input[name=spot]:checked').map(x=>x.value),mustVisit:$$('input[name=must]:checked').map(x=>x.value),startLocation:$('#start-location').value,endLocation:$('#end-location').value,sameEndAsStart:$('#same-end').checked,arrivalWindow:$('#arrival-window').value,departureWindow:$('#departure-window').value,arrivalTime:$('#arrival-time').value,departureTime:$('#departure-time').value,personalPlaces:settings.personalPlaces,legModes:settings.legModes,poiBindings:settings.poiBindings,aiRequest:$('#ai-expectation').value});
   }
-  function counts(){const selected=$$('input[name=spot]:checked').length,must=$$('input[name=must]:checked').length;$('#choice-count').textContent=`已选 ${selected} 个 · 必去 ${must} 个`;}
+  function counts(){
+    const local=$('.place-mode-tabs .lx-open');
+    if(local)local.textContent='云南体验'+(settings.experiences?.length?' · '+settings.experiences.length:'');
+    const selected=$$('input[name=spot]:checked').length,must=$$('input[name=must]:checked').length;$('#choice-count').textContent=`已选 ${selected} 个 · 必去 ${must} 个`;}
   function updateLinks(){const place=D.get(settings.area),guide=$('#planner-back-guide');$('#planner-back-map').href=place.mapUrl;$('#result-return-map').href=place.mapUrl;guide.href=place.detailUrl;guide.hidden=!place.hasCatalogue;const nav=$('#site-header .planner-entry');if(nav)nav.href=place.mapUrl;$('#planner-region-name').textContent=place.shortName;const photo=$('#planner-region-photo');photo.hidden=!place.hasPhoto;if(place.hasPhoto){photo.src='/'+place.background;photo.alt=place.author+' 摄影：'+place.place;photo.style.objectPosition=place.position;}document.title=place.shortName+' · 我的旅行计划 · ROAM YUNNAN';}
   function fillOrigins(selector,area,wanted){const target=$(selector),origins=T.areas[area].origins;target.replaceChildren(...origins.map(([id,label])=>{const option=document.createElement('option');option.value=id;option.textContent=label+' · 区域参考';return option;}));target.value=origins.some(x=>x[0]===wanted)?wanted:T.defaultStart[area];}
   function renderRegionSwitches(){
@@ -310,6 +313,12 @@
   }
   window.RoamJourneyController={
     ensureTraffic:()=>startTraffic(),
+    setExperiences(spotId,ids){
+      const choice=$$('input[name=spot]').find(n=>n.value===spotId);
+      if(!choice)return;
+      settings={...settings,experiences:ids};choice.checked=true;
+      choice.dispatchEvent(new Event('change',{bubbles:true}));
+    },
     // Keep private amounts outside the plan sent to AI and outside route revisions.
     saveBudget(tripId,value){
       if(!activeTrip||activeTrip.id!==tripId||!plan)return false;

@@ -35,7 +35,7 @@
         const kind=e.role?(e.role==='start'?'住宿出发':'返回住宿'):
           e.place?.kind==='restaurant'?(e.place.slot==='lunch'?'午餐':'晚餐'):e.place?'自选地点':'';
         const tags=join([progress&&e.indexInDay<done.length?'已完成':'',s.mustVisit.includes(e.id)?'必去':'',kind,e.spot?.zone]);
-        rows.push({name:e.name,tags,time,via:road(d,previous,e,legs),note:options.notes?t?.note:''});
+        rows.push({name:e.name,tags,time,via:road(d,previous,e,legs),note:options.notes?join([t?.note,...(root.RoamExperiences?.forSpot(s,e.id)||[]).map(item=>item.title)]):''});
         previous=e;
       }
       const sub=progress?(done.length===entries.length?'已完成':progress+' 继续出发'):M.clock(d.startTime)?d.startTime+' 出发':'';
@@ -234,7 +234,7 @@
     '<label><input type="checkbox" name="pending" checked>待安排的景点</label>'+
     '<label><input type="checkbox" name="title">原行程标题</label>'+
     '<label><input type="checkbox" name="personal">住宿、餐厅与自选地点</label>'+
-    '<label><input type="checkbox" name="notes">每日备注和景点备注</label>'+
+    '<label><input type="checkbox" name="notes">每日备注、景点备注与云南体验</label>'+
     '<p class="tx-privacy"></p>'+
     '<button type="button" class="tx-save">保存长图</button>'+
     '<div class="tx-actions"><button type="button" class="tx-copy">复制文字</button><button type="button" class="tx-print">打印 / PDF</button></div>'+
@@ -264,7 +264,7 @@
     for(const i of inputs){
       i.disabled=({dates:!date(p.settings,0),pending:!p.unassigned?.length,title:!p.title,
         personal:!p.settings.personalPlaces?.length,
-        notes:!p.days.some(d=>d.note||Object.values(d.timings||{}).some(t=>t.note))})[i.name];
+        notes:!p.days.some(d=>d.stops.some(id=>root.RoamExperiences?.forSpot(p.settings,id).length)||d.note||Object.values(d.timings||{}).some(t=>t.note))})[i.name];
       i.checked=!i.disabled&&i.defaultChecked;
     }
     $('.tx-backup').open=false;
