@@ -1,11 +1,22 @@
 /* Confirmed local attraction photographs, shared by guides and itinerary results.
-   Missing entries intentionally render as text, never as another place's photograph. */
+   Only actual photographs belong here. The interface labels illustrations separately. */
 (function () {
   'use strict';
   window.RoamAttractionPhotos = Object.freeze({
-    ...Object.fromEntries([
-      ['dali-longkan','龙龛码头与湖岸'],['dali-panxi','磻溪村S湾'],['dali-wase','挖色镇'],['dali-xiaoputuo','小普陀'],['dali-wenbi','文笔村'],['dali-ideal','理想邦旅游度假小镇'],['dali-fengyangyi','凤阳邑'],['dali-jizhao','寂照庵'],['dali-canger','苍洱大道']
-    ].map(([id,name])=>[id,Object.freeze({id,name,subject:name,src:'assets/dali-references/'+id+'.webp',author:'用户提供的攻略配图',license:'原摄影署名与授权待补',source:'/assets/dali-references/CREDITS.md',record:'/assets/dali-references/CREDITS.md',cropNote:'从用户提供的对应地点攻略照片裁切，去除周围文字；未作AI生成或调色。',downloadedAt:'2026-11-18'})])),
+    // Original guide screenshots remain in assets/dali-references with their
+    // provenance notes. Only publish photographs with a documented licence.
+    'dali-xiaoputuo':Object.freeze({
+      id:'dali-xiaoputuo',name:'小普陀',subject:'洱海小普陀岛与楼阁',src:'assets/attractions/dali-xiaoputuo.jpg',
+      author:'Kcx36',license:'CC BY-SA 4.0',licenseUrl:'https://creativecommons.org/licenses/by-sa/4.0/',
+      source:'https://commons.wikimedia.org/wiki/File:小普陀_3.jpg',processedDimensions:[1440,1080],
+      cropNote:'原图未修改，卡片按窗口取景。',record:'/assets/attractions/CREDITS.md'
+    }),
+    'dali-wenbi':Object.freeze({
+      id:'dali-wenbi',name:'文笔村',subject:'文笔村入口牌楼',src:'assets/attractions/dali-wenbi.jpg',
+      author:'Kcx36',license:'CC BY-SA 4.0',licenseUrl:'https://creativecommons.org/licenses/by-sa/4.0/',
+      source:'https://commons.wikimedia.org/wiki/File:云南省大理海东镇文笔村.jpg',processedDimensions:[1280,720],
+      cropNote:'采用 Wikimedia Commons 的 1280 像素版本，卡片按窗口取景。',record:'/assets/attractions/CREDITS.md'
+    }),
     'dali-wuhua':Object.freeze({id:'dali-wuhua',name:'五华楼',subject:'大理五华楼',src:'assets/dali-references/dali-wuhua.webp',author:'David Stanley',license:'CC BY 2.0',licenseUrl:'https://creativecommons.org/licenses/by/2.0/',source:'https://commons.wikimedia.org/wiki/File:Wuhua_Tower_(48570460141).jpg',record:'/assets/dali-references/CREDITS.md',cropNote:'裁切为3:2并转换WebP，未调色。'}),
     ...window.DaliAttractionPhotos,
     ...window.AdditionalAttractionPhotos,

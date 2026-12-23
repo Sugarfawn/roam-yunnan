@@ -261,7 +261,7 @@
       const current=()=>sample.open&&run===previewRun;
       if(!window.RoamAttractionPhotos){
         Promise.all([import('./dali-attraction-photos.js?v=phase-1-photos'),import('./attraction-photo-data.js?v=spot-photos-1')])
-          .then(()=>import('./attraction-photos.js?v=spot-photos-1'))
+          .then(()=>import('./attraction-photos.js?v=spot-photos-2'))
           .then(()=>{if(current()&&example)showDay(previewDay);})
           .catch(()=>{});
       }

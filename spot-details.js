@@ -18,14 +18,10 @@
     const body=el('div','spot-sheet-body'),photo=root.RoamAttractionPhotos?.[s.id];
     const close=el('button','spot-sheet-close','×');
     close.type='button';close.setAttribute('aria-label','关闭景点详情');close.onclick=()=>dialog.close();
-    if(photo){
-      const figure=el('figure',''),img=el('img','');
-      img.src='/'+photo.src;img.alt=photo.subject||s.name;
-      img.onerror=()=>figure.remove();
-      const credit=el('figcaption',''),by=[photo.author,photo.license].filter(Boolean).join(' · ');
-      if(photo.source)credit.append(link(by+' ↗',photo.source));else credit.textContent=by;
-      figure.append(img,credit);body.append(figure);
-    }
+    const figure=el('figure',''),credit=el('figcaption','');
+    credit.append(root.RoamSpotArt.credit(photo));
+    const img=root.RoamSpotArt.image(s,{onArt:()=>{credit.textContent='主题插画';}});
+    figure.append(img,credit);body.append(figure);
     const copy=el('section','spot-sheet-info'),title=el('h2','',s.name),tags=el('div','spot-tags');
     title.id='spot-sheet-title';
     for(const k of s.kind)if(labels[k])tags.append(el('span','',labels[k]));

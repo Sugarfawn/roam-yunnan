@@ -432,8 +432,7 @@
  function createSpotRow(s){
   const row=node('article','wb2-spot'),copy=node('div');
   const item={row,text:(s.name+' '+s.zone).toLowerCase(),used:0};
-  const photo=root.RoamAttractionPhotos?.[s.id];
-  if(photo){const img=node('img');img.alt='';img.src='/'+photo.src;img.loading='lazy';img.draggable=false;row.append(img);}
+  row.append(root.RoamSpotArt.image(s,{lazy:true}));
   copy.append(node('strong','',s.name),node('small','',s.zone));
   if(s.estimate)copy.append(node('small','',s.estimate.min+'–'+s.estimate.max+' 分钟'));
   row.append(copy);row.dataset.spot=s.id;
@@ -824,7 +823,9 @@
   if(selectedTo&&list[i+1]?.key!==selectedTo)selectedTo='';
  }
  function card(day,entry,index){const n=node('article','wb2-card');n.tabIndex=0;n.dataset.key=entry.key;n.dataset.day=day.dayNumber;n.draggable=!entry.role;n.title=entry.role?'住宿起终点随入住日期固定，请用“编辑”修改住宿日期':'拖动此卡片调整当天顺序或移动到其他日期';n.style.setProperty('--day',colors[(day.dayNumber-1)%4]);
-  const heading=node('div','wb2-card-heading'),photo=entry.spot&&root.RoamAttractionPhotos?.[entry.id];if(photo){const img=node('img');img.src='/'+photo.src;img.alt=photo.subject||entry.name;img.draggable=false;img.loading='lazy';heading.append(img);}const copy=node('div','wb2-card-copy');copy.append(node('small','',entry.type==='personal'?(entry.place.kind==='hotel'?entry.role==='start'?'住宿出发':'返回住宿':entry.place.kind==='restaurant'?'用餐':'地图自选'):entry.spot.zone),node('h3','',entry.name));const t=day.timings?.[entry.key];copy.append(node('span','wb2-time',t?.start?t.start+'—'+t.end:entry.spot?.estimate?entry.spot.estimate.min+'—'+entry.spot.estimate.max+' 分钟 · 参考':'停留时间待安排'));const done=day.outing?.completed?.[index]===entry.key;
+  const heading=node('div','wb2-card-heading');
+  if(entry.spot)heading.append(root.RoamSpotArt.image(entry.spot,{lazy:true}));
+  const copy=node('div','wb2-card-copy');copy.append(node('small','',entry.type==='personal'?(entry.place.kind==='hotel'?entry.role==='start'?'住宿出发':'返回住宿':entry.place.kind==='restaurant'?'用餐':'地图自选'):entry.spot.zone),node('h3','',entry.name));const t=day.timings?.[entry.key];copy.append(node('span','wb2-time',t?.start?t.start+'—'+t.end:entry.spot?.estimate?entry.spot.estimate.min+'—'+entry.spot.estimate.max+' 分钟 · 参考':'停留时间待安排'));const done=day.outing?.completed?.[index]===entry.key;
   const sequence=node('span','wb2-index',done?'✓':String(index+1).padStart(2,'0'));
   if(done){n.classList.add('wb2-done');sequence.setAttribute('aria-label','已完成');n.draggable=false;n.title='已完成，在途中调整中可更正进度';}
   copy.querySelector('h3').prepend(sequence);

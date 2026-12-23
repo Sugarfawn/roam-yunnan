@@ -24,11 +24,12 @@
       card.addEventListener('click',event=>{if(!event.target.closest('button,select,a,summary,details'))selectEntry(entry.key);});card.addEventListener('keydown',event=>{if(event.target===card&&event.key==='Enter')selectEntry(entry.key);});
       const copy=make('div','stop-card-copy'),controls=make('div','stop-controls');
       if(entry.type==='attraction'){
-        const spot=entry.spot,photo=root.RoamAttractionPhotos?.[spot.id];if(photo){const image=make('img');image.src='/'+photo.src;image.alt=photo.subject||spot.name;image.loading='lazy';card.append(image);}
+        const spot=entry.spot,credit=root.RoamSpotArt.credit(root.RoamAttractionPhotos?.[spot.id],'stop-photo-credit');
+        card.append(root.RoamSpotArt.image(spot,{lazy:true,onArt:()=>{credit.textContent='主题插画';}}));
         copy.append(make('span','stop-kind',plan.settings.mustVisit.includes(spot.id)?'★ 必去':plan.settings.selected.includes(spot.id)?spot.zone:'AI 补充 · '+spot.zone),make('h3','',spot.name),make('small','',spot.estimate?`游览参考 ${spot.estimate.min}–${spot.estimate.max} 分钟`:'游览时长按实际情况安排'));
         const detail=make('details','stop-more');detail.append(make('summary','','介绍与来源'),make('p','',spot.intro));
         if(spot.caution)detail.append(make('p','stop-alert',spot.caution));
-        if(photo){const credit=make('a','stop-photo-credit',photo.author+' · '+photo.license+' ↗');credit.href=photo.source;credit.target='_blank';credit.rel='noopener noreferrer';detail.append(credit);}copy.append(detail);
+        detail.append(credit);copy.append(detail);
         const location=make('button','stop-location-action','确认地图位置');location.type='button';location.dataset.bindingFor=spot.id;location.addEventListener('click',()=>bind(spot));copy.append(location);
         for(const [text,label,disabled,action]of [['↑','上移'+spot.name,entry.index===0,()=>actions.moveStop(entry.index,-1)],['↓','下移'+spot.name,entry.index===day.stops.length-1,()=>actions.moveStop(entry.index,1)],['移除','移除'+spot.name,false,()=>actions.removeStop(spot.id)]]){const b=make('button','',text);b.type='button';b.disabled=disabled;b.setAttribute('aria-label',label);b.addEventListener('click',action);controls.append(b);}
         const move=make('select','move-stop-day');move.setAttribute('aria-label','调整'+spot.name+'所在日期');

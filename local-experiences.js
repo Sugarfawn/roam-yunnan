@@ -132,12 +132,9 @@
     function show({t,spot,assigned,chosen,why}){
       const {plan,settings}=context(),paint=root.RoamAttractionPhotos?.[t.spot];
       const hero=el('div','lx-photo');
-      if(paint){
-        const img=el('img','');img.alt=spot.name+'配图';img.src='/'+paint.src;
-        const credit=el('a','lx-credit',paint.author+' · '+paint.license);
-        credit.href=paint.source||paint.record;credit.target='_blank';credit.rel='noopener noreferrer';
-        hero.append(img,credit);
-      }
+      const credit=root.RoamSpotArt.credit(paint,'lx-credit');
+      const img=root.RoamSpotArt.image(spot,{onArt:()=>{credit.textContent='主题插画';}});
+      hero.append(img,credit);
       hero.append(el('span','',spot.name));
       const text=el('div','lx-copy'),source=el('a','lx-source',sources[t.source][0]+' ↗');
       source.href=sources[t.source][1];source.target='_blank';source.rel='noopener noreferrer';

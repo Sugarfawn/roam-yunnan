@@ -38,11 +38,12 @@
     for(const spot of settings.areas.flatMap(id=>A.byRegion[id]||[])){
       const row=make('div','planner-choice-row'),label=make('label','planner-spot-choice'),select=document.createElement('input');select.type='checkbox';select.name='spot';select.value=spot.id;select.checked=settings.selected.includes(spot.id);label.append(select,make('span','choice-check','✓'));
       const photo=window.RoamAttractionPhotos?.[spot.id];
-      if(photo){const thumb=make('img','choice-photo');thumb.src='/'+photo.src;thumb.alt=photo.subject||spot.name+'实景';thumb.loading='lazy';thumb.width=54;thumb.height=60;label.append(thumb);}
-      else label.append(make('span','choice-photo-pending','照片待补'));
+      const credit=make('small','choice-photo-credit',photo?photo.author+' · '+photo.license:'主题插画');
+      const thumb=window.RoamSpotArt.image(spot,{lazy:true,onArt:()=>{credit.textContent='主题插画';}});
+      thumb.className='choice-photo';thumb.width=54;thumb.height=60;label.append(thumb);
       const copy=make('span','choice-copy');copy.append(make('strong','',spot.name),make('small','',spot.zone+(spot.estimate?' · 约 '+spot.estimate.min+'–'+spot.estimate.max+' 分钟':'')));
       const flags=[];if(spot.kind.includes('hike'))flags.push('徒步 · 建议独立一天');else if(spot.kind.includes('highland'))flags.push('高海拔 · 留意身体状态');
-      copy.append(make('small','choice-caution',flags.join(' · ')));if(photo)copy.append(make('small','choice-photo-credit',photo.author+' · '+photo.license));label.append(copy);
+      copy.append(make('small','choice-caution',flags.join(' · ')));copy.append(credit);label.append(copy);
       const mustLabel=make('label','must-visit-toggle'),must=document.createElement('input');must.type='checkbox';must.name='must';must.value=spot.id;must.checked=settings.mustVisit.includes(spot.id);must.setAttribute('aria-label','标记必去：'+spot.name);mustLabel.append(must,make('span','',must.checked?'★':'☆'));
       select.addEventListener('change',()=>{if(!select.checked&&must.checked){must.checked=false;mustLabel.querySelector('span').textContent='☆';}counts();});
       must.addEventListener('change',()=>{if(must.checked&&!select.checked)select.checked=true;mustLabel.querySelector('span').textContent=must.checked?'★':'☆';counts();});row.append(label,mustLabel);

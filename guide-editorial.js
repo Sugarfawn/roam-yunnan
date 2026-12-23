@@ -55,7 +55,7 @@
   $('.catalog-heading p:not(.eyebrow)').textContent=journal.catalogueIntro;
   const duplicateNote=$('.catalog-image-note');
   const missing=window.RoamAttractions.byRegion[area].filter(spot=>!window.RoamAttractionPhotos?.[spot.id]);
-  duplicateNote.textContent='配图对应各处实景，点击可放大并查看拍摄内容与来源。'+(missing.length?'尚待补图：'+missing.map(spot=>spot.name).join('、')+'。':'');
+  duplicateNote.textContent='点击实景照片可放大，并查看摄影者和许可。'+(missing.length?'标有“主题插画”的画面仅作游览示意。':'');
   if(journal.riskNote){
     const caution=make('aside','editorial-region-caution');caution.setAttribute('aria-label','本地区出行提醒');
     caution.append(make('strong','',journal.riskTitle),make('p','',journal.riskNote));
@@ -84,19 +84,28 @@
     const id=node.querySelector('[data-select-spot]').dataset.selectSpot,name=node.querySelector('h3').textContent,photo=photos[id];
     const figure=make('figure','editorial-attraction-photo');
     figure.append(make('span','editorial-spot-number',String(index+1).padStart(2,'0')));
-    if(photo){
-      const open=make('button','editorial-photo-open');open.type='button';open.setAttribute('aria-label','放大'+name+'实景照片');
-      const image=make('img');image.src='/'+photo.src;image.alt=(photo.subject||name+'实景')+'；摄影：'+photo.author;[image.width,image.height]=photo.processedDimensions||[900,600];image.loading='lazy';image.decoding='async';
-      open.append(image,make('span','editorial-photo-expand','↗'));open.addEventListener('click',()=>showPhoto(photo,name));
-      const caption=make('figcaption');caption.textContent=photo.author+' · '+photo.license;figure.append(open,caption);
-      if(photo.subject){const subject=make('span','editorial-photo-subject',photo.subject);caption.prepend(subject);}
-      const details=node.querySelector('.spot-notes');const credit=make('p','editorial-spot-credit','配图摄影：'+photo.author+'。');credit.append(...photoLinks(photo));details.append(credit);
-      node.classList.add('has-actual-photo');
-    }else{
-      const pending=make('div','editorial-photo-pending');pending.append(make('span','','实景照片待补'),make('small','','暂未找到地点与授权均可确认的图片'));figure.append(pending);node.classList.add('awaiting-photo');
-    }
-    node.prepend(figure);
     const spot=window.RoamAttractions.get(id);
+    const open=make('button','editorial-photo-open'),caption=make('figcaption');
+    const credit=make('p','editorial-spot-credit','摄影 · '+(photo?.author||'')+'　');
+    open.type='button';
+    function artOnly(){
+      open.disabled=true;open.style.cursor='default';open.setAttribute('aria-label',name+'主题插画');
+      open.querySelector('.editorial-photo-expand')?.remove();
+      credit.remove();caption.textContent='主题插画';
+      node.classList.remove('has-actual-photo');
+    }
+    if(photo){
+      open.setAttribute('aria-label','放大'+name+'实景照片');
+      open.append(make('span','editorial-photo-expand','↗'));
+      open.addEventListener('click',()=>showPhoto(photo,name));
+      caption.textContent=photo.author+' · '+photo.license;
+      if(photo.subject)caption.prepend(make('span','editorial-photo-subject',photo.subject));
+      credit.append(...photoLinks(photo));node.querySelector('.spot-notes').append(credit);
+      node.classList.add('has-actual-photo');
+    }
+    open.prepend(window.RoamSpotArt.image(spot,{lazy:true,onArt:artOnly}));
+    figure.append(open,caption);
+    node.prepend(figure);
     if(area!=='erhai'&&spot.caution){
       const caution=make('p','editorial-spot-caution',spot.caution);
       node.querySelector('.spot-select').before(caution);

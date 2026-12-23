@@ -142,12 +142,10 @@
       function placeholder(){
         photo.replaceChildren(el('strong','',type),el('span','',e.place?.address||e.spot?.zone||'暂无实景图片'));
       }
-      if(data){
-        const img=el('img','');img.alt=data.subject||e.name;img.decoding='async';
-        img.onerror=()=>{if(photo.contains(img))placeholder();};img.src='/'+data.src;
-        const source=el('a','rp-credit',data.author+' · '+data.license);
-        source.href=data.source||data.record;source.target='_blank';source.rel='noopener noreferrer';
-        photo.replaceChildren(img,source);
+      if(e.spot){
+        const credit=root.RoamSpotArt.credit(data,'rp-credit');
+        const img=root.RoamSpotArt.image(e.spot,{onArt:()=>{credit.textContent='主题插画';}});
+        photo.replaceChildren(img,credit);
       }else placeholder();
       const meta=[group(d),dateText(d),(i+1)+' / '+list.length+' 站'].filter(Boolean).join('　');
       const desc=day.timings?.[e.key]?.note||e.spot?.intro||e.place?.address||'已确认的自选地点';
