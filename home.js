@@ -225,7 +225,7 @@
   // Load catalogue and planning rules only when a visitor requests a real example.
   const sample=$('#sample-trip'),sampleOpen=$('#sample-open'),info=$('#sample-info');
   const guide=$('#sample-guide'),photo=$('#sample-photo'),credit=$('#sample-credit'),days=$('#sample-days');
-  let example=null,previewDay=0,previewId='';
+  let example=null,previewDay=0,previewId='',previewRun=0;
   function savedExample(){
     library.refresh();
     return library.list().find(t=>t.sample==='dali-four'&&t.hasPlan);
@@ -251,16 +251,24 @@
     guide.textContent=spots.length?'从第 '+(index+1)+' 天开始导览 →':'开始导览 →';
   }
   async function preview(){
-    sampleOpen.disabled=guide.disabled=true;
+    const run=++previewRun;
+    example=null;sampleOpen.disabled=guide.disabled=true;
     info.textContent='正在准备行程…';
     days.replaceChildren();photo.hidden=credit.hidden=true;
     for(const id of ['#sample-day-label','#sample-place','#sample-description'])$(id).textContent='';
     try{
+      // Let people choose a day while optional photo credits and images load.
+      const current=()=>sample.open&&run===previewRun;
+      if(!window.RoamAttractionPhotos){
+        Promise.all([import('./dali-attraction-photos.js?v=phase-1-photos'),import('./attraction-photo-data.js?v=spot-photos-1')])
+          .then(()=>import('./attraction-photos.js?v=spot-photos-1'))
+          .then(()=>{if(current()&&example)showDay(previewDay);})
+          .catch(()=>{});
+      }
       await Promise.all([
-        import('./attractions.js?v=route-v2'),import('./travel-templates.js?v=route-v2'),import('./travel-rules.js?v=flow-2'),
-        Promise.all([import('./dali-attraction-photos.js?v=phase-1-photos'),import('./attraction-photo-data.js?v=spot-photos-1')]).then(()=>import('./attraction-photos.js?v=spot-photos-1')).catch(()=>{})
+        import('./attractions.js?v=route-v2'),import('./travel-templates.js?v=route-v2'),import('./travel-rules.js?v=flow-2')
       ]);
-      if(!sample.open)return;
+      if(!current())return;
       const saved=savedExample();
       previewId=saved?.id||'';
       example=saved?library.get(saved.id).plan:window.RoamRules.generate({
@@ -278,10 +286,10 @@
       }));
       days.scrollTop=0;
       showDay(Math.max(0,example.days.findIndex(d=>d.stops.length)));
-      info.textContent=saved?'正在预览上次保存的景点。住宿和自选地点可进入工作台查看。':'进入后在本机保存独立副本。导览包含路线预演、云南体验、行程体检和导出。';
+      info.textContent=saved?'已保留上次编辑的行程。住宿和自选地点可进入工作台查看。':'导览会在本机保存示例副本。地图加载时，也可以沿时间轴逐站预演。';
       sampleOpen.textContent=saved?'继续编辑':'直接编辑';
       sampleOpen.disabled=guide.disabled=false;
-    }catch{info.textContent='示例暂时无法加载，请刷新后再试。';}
+    }catch{if(sample.open&&run===previewRun)info.textContent='示例暂时无法加载，请刷新后再试。';}
   }
   $('#home-demo').addEventListener('click',()=>{openDialog(sample);preview();});
   function startSample(guided){

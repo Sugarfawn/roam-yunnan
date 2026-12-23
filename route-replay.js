@@ -85,7 +85,19 @@
     header.append(title,trip,tabs,close);
     const body=el('div','rp-body'),stage=el('section','rp-stage'),host=el('div','rp-map');
     const fallback=el('div','rp-fallback'),caption=el('div','rp-caption');
-    stage.setAttribute('aria-label','当日路线地图');stage.append(host,fallback,caption);
+    const switchView=button('rp-switch','查看时间轴',()=>{
+      if(mapState==='ready'){
+        preferList=!preferList;
+        fallback.hidden=!preferList;
+        if(preferList)orderList();
+        phase='';paint();
+      }else if(active().status!=='loading'){
+        mapState='loading';
+        prepare(currentDay);orderList();
+        phase='';paint();
+      }
+    });
+    stage.setAttribute('aria-label','当日路线');stage.append(host,fallback,caption,switchView);
     const card=el('article','rp-card'),photo=el('div','rp-photo'),details=el('div','rp-details'),travel=el('div','rp-travel');
     card.append(photo,details,travel);body.append(stage,card);
     const strip=el('nav','rp-strip'),controls=el('footer','rp-controls');
@@ -100,6 +112,7 @@
     controls.append(prev,play,next,progress,counter,speed);
     wrap.append(header,body,strip,controls);modal.append(wrap);document.body.append(modal);
     let at=0,currentDay=-1,ratio=0,playing=false,ended=false,frame=0,last=0;
+    let preferList=false,shownList=null;
     let map=null,sdk=null,lines=[],pins=[],cursor=null,phase='',mapState='loading';
     const alive=()=>modal.open&&!signal.signal.aborted;
     const step=()=>steps[at],active=()=>days[step().d];
@@ -149,17 +162,34 @@
       counter.textContent=(at+1)+' / '+steps.length+' 站';
     }
     function orderList(){
-      const {list}=active(),d=step().d;
-      const info=el('div','rp-order');
-      info.append(el('h3','',group(d)+' · 到访顺序'));
-      list.forEach((e,i)=>{
-        const index=steps.findIndex(s=>s.d===d&&s.i===i);
-        const row=button('rp-row','',()=>jump(index));
-        row.append(el('b','',i+1),el('span','',e.name));
-        row.setAttribute('aria-current',String(index===at));info.append(row);
+      const item=active(),{day,list,data}=item,d=step().d;
+      // Keep focused buttons and the scroll position stable during playback.
+      if(shownList!==item){
+        shownList=item;
+        const info=el('div','rp-order');
+        const heading=el('h3','',[group(d),dateText(d),'共 '+list.length+' 站'].filter(Boolean).join(' · '));
+        info.append(heading);
+        const first=at-step().i;
+        list.forEach((entry,i)=>{
+          const row=button('rp-row','',()=>{
+            if(item.status==='loading')preferList=true;
+            jump(first+i);
+          });
+          const label=el('span','rp-label',entry.name);
+          label.title=entry.name;
+          row.append(el('b','',i+1),label,el('small','',stay(day,entry)));
+          info.append(row);
+          if(i<list.length-1)info.append(el('div','rp-link'));
+        });
+        fallback.replaceChildren(info);
+      }
+      const rows=fallback.querySelectorAll('.rp-row');
+      rows.forEach((row,i)=>row.setAttribute('aria-current',String(i===step().i)));
+      fallback.querySelectorAll('.rp-link').forEach((line,i)=>{
+        const record=data?.legs[i]?.record;
+        line.textContent=record?transport(record):item.status==='loading'?'正在核验交通…':'交通待核验';
       });
-      fallback.replaceChildren(info);
-      info.querySelector('[aria-current=true]')?.scrollIntoView({block:'nearest'});
+      rows[step().i]?.scrollIntoView({block:'nearest'});
     }
     function destroyMap(){
       if(map){try{map.destroy();}catch{}map=null;}
@@ -172,8 +202,8 @@
       if(!alive())return;
       const {data,list}=active(),d=step().d;
       phase='';
-      if(!sdk||!data.points.some(Boolean)){
-        mapState=!sdk?'offline':'empty';fallback.hidden=false;orderList();paint();return;
+      if(active().status==='failed'||!sdk||!data.points.some(Boolean)){
+        mapState=!sdk||active().status==='failed'?'offline':'empty';fallback.hidden=false;orderList();paint();return;
       }
       try{
         if(!map)map=new sdk.Map(host,{viewMode:'2D',mapStyle:'amap://styles/whitesmoke',resizeEnable:true,animateEnable:false});
@@ -200,7 +230,8 @@
         })));
         const overlays=[...lines.flat(),...pins.map(p=>p.marker)];
         map.add(overlays);
-        cursor=null;mapState='ready';fallback.hidden=true;
+        cursor=null;mapState='ready';fallback.hidden=!preferList;
+        if(preferList)orderList();
       }catch{unavailable();}
       paint();
     }
@@ -213,7 +244,7 @@
       try{
         sdk=await root.RoamAMap.load();
         if(!alive())return;
-        if(!existing){
+        if(!existing||!item.data.points.some(Boolean)){
           const check=await root.RoamTrafficService.checkDay(plan,day,{signal:signal.signal});
           if(!alive())return;
           item.data=routeData(day,plan.settings,list,check);
@@ -227,9 +258,10 @@
       at=index;currentDay=step().d;phase='';ratio=0;
       renderCard();
       if(oldDay!==currentDay){
-        mapState='loading';fallback.hidden=false;orderList();
+        mapState='loading';fallback.hidden=false;
         if(!active().data)prepare(currentDay);
-        if(active().status!=='loading')draw();
+        if(active().status==='loading')orderList();
+        else draw();
       }else if(!fallback.hidden)orderList();
       paint();
     }
@@ -276,13 +308,20 @@
       travel.replaceChildren(el('strong','',heading),el('span','',info));
       const unlocated=data.points.filter(p=>!p).length;
       const message=day.type==='transfer'?'城际转场 · 请另查班次':
-        status==='loading'?'正在核对地点和道路…':
+        status==='loading'?'核验中 · 可直接点选站点':
+        mapState==='ready'&&preferList?'行程时间轴 · 点击站点跳转':
         mapState==='offline'?'地图暂不可用 · 按到访顺序预演':
         mapState==='empty'?'地点待定位 · 按到访顺序预演':
         leg?.record?.status==='same'?'两站在同一地点':
         leg&&!leg.position?'本段暂无可用轨迹':
         leg?.record?.needsAccess?'高德道路 · 到访点仍需接驳':
         leg?'高德道路 · '+(moving?'行进预演':'下一段已高亮'):'当日终点';
+      host.inert=!fallback.hidden;
+      switchView.hidden=day.type==='transfer'||mapState==='loading';
+      switchView.textContent=mapState==='ready'?(preferList?'查看地图':'查看时间轴'):mapState==='empty'?'重新定位':'重试地图';
+      if(!fallback.hidden){
+        fallback.querySelectorAll('.rp-link').forEach((line,j)=>line.classList.toggle('is-moving',moving&&j===i));
+      }
       caption.textContent=message+(mapState==='ready'&&unlocated?' · '+unlocated+' 站待定位':'');
       progress.setAttribute('aria-valuetext',group(d)+' · '+(moving?heading:step().entry.name));
     }
@@ -291,12 +330,12 @@
       const tag=[at,moving,ended,active().status,mapState].join('/');
       if(phase!==tag){
         phase=tag;
-        if(mapState==='ready'){
+        if(mapState==='ready'&&!preferList){
           try{highlight(moving);}catch{unavailable();}
         }
         showPhase(moving);
       }
-      if(mapState==='ready'&&cursor&&moving){
+      if(mapState==='ready'&&!preferList&&cursor&&moving){
         const point=currentLeg().position((ratio-stayShare())/(1-stayShare()));
         cursor.setPosition(point);
       }

@@ -29,10 +29,26 @@
 .rp-stage,.rp-card{position:relative;min-height:0;min-width:0;overflow:hidden;background:#fffef9;border:1px solid #dfe5da;border-radius:14px}
 .rp-map,.rp-fallback{position:absolute;inset:0}
 .rp-caption{position:absolute;top:14px;left:14px;padding:8px 13px;background:#fffef9f5;color:#2e523f;box-shadow:0 2px 9px #21463522;border-radius:8px;pointer-events:none;font-size:13px}
-.rp-fallback{background:#eaf0e7;display:flex;flex-direction:column;padding:68px 8% 24px;overflow:auto}
-.rp-order{margin:auto 0;display:grid;gap:7px}
-.rp-order h3{font-size:18px;margin-bottom:6px}
-.rp-dialog .rp-row{white-space:normal;text-align:left}
+.rp-dialog .rp-switch{position:absolute;top:14px;right:14px;font-size:13px;background:#fffef9;color:#24583f;box-shadow:0 2px 9px #21463518;padding:7px 12px}
+.rp-fallback{background:linear-gradient(135deg,#e5eee4,#f7f5e9);display:flex;flex-direction:column;padding:64px 6% 20px;overflow:auto;scroll-padding:64px 0 16px;scrollbar-width:thin}
+.rp-order{margin:auto 0;display:grid;grid-template-columns:minmax(0,1fr);padding:3px}
+.rp-order h3{font-size:16px;margin-bottom:13px;font-weight:550;color:#3b604b}
+.rp-dialog .rp-row{text-align:left;padding:12px 14px;gap:12px;border-radius:12px;min-width:0}
+.rp-row .rp-label{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:16px;font-weight:600}
+.rp-row small{color:#566b5b;font-size:13px}
+.rp-dialog .rp-row[aria-current=true]{color:#fff;background:#24583f;border-color:#24583f;box-shadow:0 4px 10px #193c291f}
+.rp-dialog .rp-row[aria-current=true] b{background:#f7deb1;color:#55411f}
+.rp-row[aria-current=true] small{color:#e4f0e3}
+.rp-link{margin-left:25px;padding:8px 0 8px 23px;border-left:2px dashed #95ae9b;font-size:13px;color:#50695a}
+.rp-link.is-moving{border-left:2px solid #c07828;color:#874b14;font-weight:600}
+@media(max-height:720px),(max-width:1050px){
+ .rp-fallback{padding:57px 4% 13px}
+ .rp-dialog .rp-row{padding-block:9px;gap:9px}
+ .rp-order h3{margin-bottom:9px}
+ .rp-link{padding-block:5px}
+ .rp-row .rp-label{font-size:14px}
+ .rp-row small{font-size:12px}
+}
 .rp-dialog .rp-pin{display:inline-grid;place-items:center;min-width:30px;height:30px;border:2px solid white;border-radius:30px;padding:0 6px;font-size:13px;font-weight:bold;box-shadow:0 2px 8px #16332150;background:#38674d;color:white}
 .rp-dialog .rp-pin.is-here{background:#b96321;box-shadow:0 0 0 6px #df933947,0 2px 8px #193c2955}
 .rp-dialog .rp-pin.is-next{background:#825029}

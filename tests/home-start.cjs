@@ -59,10 +59,24 @@ const { createServer } = require('../server.cjs');
       }
     }
     const tripCount=()=>p.evaluate(()=>RoamTripLibrary.list().length);
+    // A delayed photo catalogue must not block choosing a day or opening the guide.
+    let releasePhotos;
+    const waiting=new Promise(resolve=>{releasePhotos=resolve;});
+    await p.route('**/attraction-photo-data.js*',async r=>{await waiting;await r.continue().catch(()=>{});});
     await p.click('#home-demo');
     await p.waitForSelector('#sample-days li');
     assert.equal(await p.locator('#sample-days li').count(),4);
     const day=i=>p.locator('#sample-days button').nth(i);
+    assert.equal(await p.locator('.sample-path li').count(),4);
+    assert.ok(await p.isEnabled('#sample-guide')&&await p.isEnabled('#sample-open'));
+    await day(2).click();
+    assert.match(await p.innerText('#sample-guide'),/第 3 天/);
+    assert.equal(await p.isVisible('#sample-photo'),false);
+    releasePhotos();
+    await p.waitForSelector('#sample-photo:visible');
+    assert.equal(await day(2).getAttribute('aria-pressed'),'true');
+    assert.ok((await day(2).innerText()).includes(await p.innerText('#sample-place')));
+    await p.unroute('**/attraction-photo-data.js*');
     const photosByDay=new Set();
     for(let i=0;i<4;i++){
       await day(i).click();
@@ -107,6 +121,11 @@ const { createServer } = require('../server.cjs');
     await p.waitForSelector('.rp-dialog');
     assert.equal(await p.innerText('.rp-day[aria-pressed=true]'),'第 3 天');
     assert.match(await p.innerText('.rp-details'),/文笔村/);
+    assert.equal(await p.locator('.rp-row').count(),3);
+    assert.ok(await p.locator('.rp-dialog').evaluate(d=>d.scrollWidth<=d.clientWidth&&d.scrollHeight<=d.clientHeight));
+    assert.ok(await p.locator('.rp-fallback').evaluate(d=>d.scrollWidth<=d.clientWidth));
+    await p.locator('.rp-row').last().click();
+    assert.match(await p.innerText('.rp-details'),/双廊/);
     assert.equal(await tripCount(),1);
     assert.equal(new URL(p.url()).searchParams.get('trip'),id);
     await p.click('.rp-close');

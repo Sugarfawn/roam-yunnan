@@ -131,6 +131,9 @@ body.home-page{position:fixed;inset:0;width:100%;height:100%;margin:0;overflow:h
  .sample-content{padding:32px 36px;min-width:0}
  .sample-eyebrow{color:#926830;font-size:12px}
  #sample-title{margin:9px 0 4px;font-size:27px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .sample-path{display:flex;align-items:center;gap:8px;padding:0;margin:0 0 10px;list-style:none;font-size:13px;color:#305c47}
+ .sample-path li{display:flex;align-items:center;gap:8px;white-space:nowrap}
+ .sample-path li+li:before{content:'→';color:#92703f}
  .sample-hint,#sample-info{font-size:14px;line-height:1.7;margin:0;color:#53675d}
  #sample-days{list-style:none;display:grid;gap:5px;padding:0;margin:19px 0 15px;max-height:clamp(190px,40vh,304px);overflow:auto;scrollbar-width:thin}
  #sample-days button{display:grid;width:100%;grid-template-columns:60px 1fr 14px;align-items:center;text-align:left;gap:5px;border:1px solid transparent;border-radius:10px;padding:14px 12px;background:#f2f3eb;color:#344f41;font-size:14px;line-height:1.65}
@@ -149,6 +152,7 @@ body.home-page{position:fixed;inset:0;width:100%;height:100%;margin:0;overflow:h
 }
 @media(min-width:951px) and (max-height:700px){
  .sample-content{padding:21px 27px}
+ .sample-hint{display:none}
  #sample-days{margin:12px 0;max-height:42vh}
  #sample-days button{padding:10px}
  .sample-actions{margin-top:10px}
