@@ -709,12 +709,12 @@
   budget.replaceChildren(box);budget.dataset.day=number;
   if(!budget.open)budget.showModal();else if(restoreFocus)close.focus({preventScroll:true});
  }
- function refreshSummary(column,day){
+ function refreshSummary(column,day,list=entries(day)){
   const progress=column.querySelector('.wb2-progress');
   if(progress)progress.textContent=root.RoamOuting.summary(plan,day);
   const badge=column.querySelector('.wb2-summary');
   if(!badge)return;
-  const list=entries(day),a=F.assess(plan,day);
+  const a=F.assess(plan,day);
   const road=a.totalLegs?(a.missingLegs?a.missingLegs+' 段待核实':a.accessLegs?'接驳待核实':'路上 '+minutes(a.roadMinutes)):'';
   const tag=a.status==='over'||a.status==='tight'?a.label:'时间明细';
   const label=a.status==='transfer'?'转场待核实':!list.length?'还没有安排':'共 '+list.length+' 站';
@@ -794,7 +794,14 @@
   const list=entries(plan.days[index]),at=list.findIndex(e=>e.key===key);
   if(key&&at<0)return;
   focusRequest++;active=index;C().setActiveDay(index);selected=key;selectedTo=to&&list[at+1]?.key===to?to:'';mode='single';
-  if(!view.map)collapse('map');else{markSelection();scheduleMap();}
+  if(!view.map)collapse('map');
+  else{
+   markSelection();
+   // With no map SDK, the fallback list is the only navigation surface.
+   if(map.dataset.state==='error'){
+    cancelAnimationFrame(mapFrame);mapFrame=0;drawMap();
+   }else scheduleMap();
+  }
   revealSelection();
  }
  function stepStop(delta){
@@ -969,7 +976,7 @@
   }
   for(const [i,tab] of [...mapTabs.children].entries()){
    const on=i===(single?active+1:0);
-   tab.classList.toggle('active',on);tab.setAttribute('aria-pressed',String(on));
+   if(tab.getAttribute('aria-pressed')!==String(on)){tab.classList.toggle('active',on);tab.setAttribute('aria-pressed',String(on));}
    if(on&&mapTabs.scrollWidth>mapTabs.clientWidth){
     const rect=tab.getBoundingClientRect(),frame=mapTabs.getBoundingClientRect();
     if(rect.left<frame.left||rect.right>frame.right)mapTabs.scrollLeft+=rect.left-frame.left-8;
@@ -1013,8 +1020,9 @@
   }
   showMapState();
  }
- function mapDays(){
+ function mapDays(onlyDay=null){
   return plan.days.map((d,i)=>{
+   if(onlyDay!==null&&i!==onlyDay)return {dayNumber:i+1,color:colors[i%4],list:[],points:[],legs:[]};
    const r=route(d),list=entries(d);
    const points=r?.points||list.map(e=>({key:e.key,index:e.indexInDay,name:e.name,poi:e.type==='personal'?e.place:plan.settings.poiBindings?.[e.id]})).filter(x=>x.poi?.coordinates);
    return{dayNumber:i+1,color:colors[i%4],list,points,legs:r?.legs||[]};
@@ -1022,7 +1030,7 @@
  }
  function drawMap(){
   if(!plan||!view.map)return;
-  const days=mapDays();
+  const days=mapDays(mode==='single'?active:null);
   updateMapPanel(days);
   const token=++mapDraw;
   if(map.dataset.state==='error')return;
@@ -1069,8 +1077,8 @@
   for(const day of plan.days){
    if(number&&number!==day.dayNumber)continue;
    const column=world.children[day.dayNumber-1];if(!column)continue;
-   refreshSummary(column,day);
    const list=entries(day);
+   refreshSummary(column,day,list);
    column.querySelectorAll('.wb2-leg').forEach((el,i)=>{
     if(!list[i+1])return;
     const label=textLeg(day,list[i],list[i+1]);

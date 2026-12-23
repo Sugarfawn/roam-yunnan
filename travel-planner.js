@@ -93,9 +93,9 @@
   function focusSection(selector){const heading=$(selector);if(!heading)return;heading.setAttribute('tabindex','-1');heading.focus({preventScroll:true});}
   function showForm(push=false){stopTraffic();document.body.dataset.plannerView='edit';$('#planning-section').hidden=false;$('#result-section').hidden=true;renderForm();route('edit',push);window.RoamPlannerUI?.showStep(1);if(push)focusSection('#planning-title');}
   function assessAfterEdit(){plan.validation=R.recheck(plan);plan.warnings=R.warnings(plan);}
-  function commitEdit(){stopTraffic();window.RoamTraffic.clear(plan);plan.savedAt=null;if(plan.ai)plan.ai.edited=true;assessAfterEdit();settings=plan.settings;checkStorage(S.setDraft(settings));storePlan(true,'编辑行程');renderResult(false);}
+  function commitEdit(){stopTraffic();window.RoamTraffic.clear(plan);plan.savedAt=null;if(plan.ai)plan.ai.edited=true;assessAfterEdit();settings=plan.settings;storePlan({label:'编辑行程',syncDraft:true});renderResult({persist:false,assessed:true});}
   function renderWarnings(){
-    const panel=$('#plan-warnings');assessAfterEdit();
+    const panel=$('#plan-warnings');
     const key=JSON.stringify([plan.warnings,plan.validation.violations]);
     if(panel._warnings===key)return;
     panel._warnings=key;panel.replaceChildren();
@@ -113,7 +113,7 @@
     window.RoamPlannerView.renderDay(plan,{
       moveStop,removeStop,moveToDay,removePersonal:removePersonalPlace,
       editPlan(){settings=plan.settings;showForm(true);},applyTrafficSuggestion,refreshTraffic(){stopTraffic();startTraffic(true);renderDay();},
-      setLegMode(key,mode){stopTraffic();plan.settings.legModes={...plan.settings.legModes,[key]:mode};delete plan.days[plan.activeDay].traffic;plan.savedAt=null;settings=plan.settings;checkStorage(S.setDraft(settings));storePlan();updateTrafficUI();},
+      setLegMode(key,mode){stopTraffic();plan.settings.legModes={...plan.settings.legModes,[key]:mode};delete plan.days[plan.activeDay].traffic;plan.savedAt=null;settings=plan.settings;assessAfterEdit();storePlan({syncDraft:true});renderWarnings();updateTrafficUI();},
       setTraffic(traffic){if(plan!==renderedPlan||traffic.fingerprint!==window.RoamTraffic.fingerprint(plan.days[plan.activeDay],plan.settings))return;plan.days[plan.activeDay].traffic=traffic;persistTraffic();if(!trafficController)startTraffic();},
       rerender(){if(plan===renderedPlan)renderDay();},
       setBinding(id,poi){
@@ -121,15 +121,39 @@
         const existing=plan.settings.poiBindings?.[id];
         if(existing?.match==='user-confirmed'&&poi.match!=='user-confirmed')return;
         plan.settings.poiBindings=window.RoamPersonalPlaces.normalizeBindings({...plan.settings.poiBindings,[id]:poi});
-        settings=plan.settings;checkStorage(S.setDraft(settings));storePlan();
+        settings=plan.settings;storePlan({syncDraft:true});
       }
     });
     window.RoamJourneyUI?.renderDay();
   }
-  function stopTraffic(){trafficController?.abort();trafficController=null;trafficRun++;}
+  // Map geometry is available immediately. Group nearby results into one save
+  // without postponing a partial result indefinitely on a slow connection.
+  let pendingTraffic=null;
+  function flushTraffic(){
+    if(!pendingTraffic)return false;
+    const {owner,timer}=pendingTraffic;
+    pendingTraffic=null;clearTimeout(timer);
+    if(owner!==plan)return false;
+    persistTraffic();
+    return true;
+  }
+  function queueTraffic(){
+    if(!pendingTraffic)pendingTraffic={owner:plan,timer:setTimeout(flushTraffic,120)};
+    if(document.hidden)flushTraffic();
+  }
+  window.addEventListener('pagehide',flushTraffic);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)flushTraffic();});
+  function stopTraffic(){trafficController?.abort();trafficController=null;trafficRun++;flushTraffic();}
   function needsVerification(day){const a=window.RoamTraffic.assess(plan,day);return a.status!=='empty'&&a.complete!==true;}
   function persistTraffic(){
-    if(!plan)return;assessAfterEdit();if(plan.savedAt&&!plan.validation.valid){plan.savedAt=null;$('#save-status').textContent='新的交通核验发现冲突，请调整后重新保存。';}checkStorage(S.setDraft(plan.settings));storePlan();updateTrafficUI();
+    if(!plan)return;
+    assessAfterEdit();
+    if(plan.savedAt&&!plan.validation.valid){
+      plan.savedAt=null;
+      $('#save-status').textContent='新的交通核验发现冲突，请调整后重新保存。';
+    }
+    storePlan({syncDraft:true});
+    renderWarnings();updateTrafficUI();
   }
   function updateTrafficUI(){
     if(!plan||document.body.dataset.plannerView!=='result')return;
@@ -137,9 +161,9 @@
     const remaining=states.filter(a=>!['empty','transfer'].includes(a.status)&&a.complete!==true).length;
     const hasPlaces=plan.days.some(day=>(window.RoamTraffic.entries(day,plan.settings)||[]).length);
     $('#traffic-verification-text').textContent=hasPlaces?(trafficController?`正在核验各日交通（${trafficCompleted}/${trafficTotal}）… `:'')+(over?`${over} 天安排过满，请删减或改期。 `:'')+(tight?`${tight} 天时间偏紧。 `:'')+(remaining?`${remaining} 天仍有交通、酒店或停留信息待补。`:states.some(a=>a.status==='transfer')?'城际转场尚需单独核实。':over||tight?'':`各日已完成当前道路与时间预算核验，出行前仍需复核。`):'还没有安排地点；添加地点或填写每日行程后再核验交通。';
-    if(window.RoamWorkbench){renderWarnings();return;}
+    if(window.RoamWorkbench)return;
     const target=$('#day-traffic-assessment');if(target)window.RoamPlannerView.renderAssessment(plan,plan.days[plan.activeDay],target,{applyTrafficSuggestion,editPlan(){settings=plan.settings;showForm(true);}});
-    renderTabs();renderWarnings();
+    renderTabs();
   }
   function startTraffic(force=false){
     if(!plan||document.body.dataset.plannerView!=='result'||trafficController)return;
@@ -152,7 +176,11 @@
     trafficTotal=dayNumbers.length;
     if(!trafficTotal){updateTrafficUI();return;}
     wb?.invalidateRoutes?.(dayNumbers);
-    if(force){window.RoamJourneyRouting.clear();for(const day of plan.days)delete day.traffic;plan.savedAt=null;}
+    if(force){
+      window.RoamJourneyRouting.clear();
+      for(const day of plan.days)delete day.traffic;
+      plan.savedAt=null;assessAfterEdit();renderWarnings();
+    }
     const activePlan=plan,controller=new AbortController(),run=++trafficRun;trafficController=controller;trafficCompleted=0;updateTrafficUI();
     const timeout=setTimeout(()=>controller.abort('timeout'),65000);let failure=null;
     const matches=()=>plan===activePlan&&run===trafficRun&&!controller.signal.aborted&&document.body.dataset.plannerView==='result';
@@ -164,10 +192,24 @@
       if(result.traffic.fingerprint!==F.fingerprint(day,settingsWithBindings))return;
       plan.settings.poiBindings=merged;day.traffic=result.traffic;settings=plan.settings;
       window.RoamWorkbench?.setDayRoutes(plan,result.dayNumber,result.points,result.legs);
-      trafficCompleted++;persistTraffic();
+      trafficCompleted++;queueTraffic();
     }}).catch(error=>{
-      if(matches()&&error.name!=='AbortError')failure='交通服务暂不可用，行程已保留；未核实部分不会当作可行。';
-    }).finally(()=>{clearTimeout(timeout);if(plan===activePlan&&run===trafficRun&&document.body.dataset.plannerView==='result'){trafficController=null;if(force&&!trafficCompleted)persistTraffic();else updateTrafficUI();if(controller.signal.reason==='timeout')$('#traffic-verification-text').textContent='交通核验超时，已保留查到的路段；其余待确认，可重新查询。';else if(failure)$('#traffic-verification-text').textContent=failure;window.RoamWorkbench?.refreshLegs?.();}});
+      if(matches()&&error.name!=='AbortError'){
+        failure='交通服务暂不可用，行程已保留；未核实部分不会当作可行。';
+        controller.abort('failed');
+      }
+    }).finally(()=>{
+      clearTimeout(timeout);
+      if(plan!==activePlan||run!==trafficRun||document.body.dataset.plannerView!=='result')return;
+      trafficController=null;
+      if(!flushTraffic()){
+        if(force&&!trafficCompleted)persistTraffic();
+        else updateTrafficUI();
+      }
+      if(controller.signal.reason==='timeout')$('#traffic-verification-text').textContent='交通核验超时，已保留查到的路段；其余待确认，可重新查询。';
+      else if(failure)$('#traffic-verification-text').textContent=failure;
+      window.RoamWorkbench?.refreshLegs?.();
+    });
   }
   function applyTrafficSuggestion(option){
     const changed=window.RoamTraffic.applySuggestion(plan,option);if(!changed)return;
@@ -181,7 +223,8 @@
   window.addEventListener('focus',()=>{if(document.body.dataset.plannerView==='result')startTraffic();});
   setInterval(()=>{if(!document.hidden&&document.body.dataset.plannerView==='result')startTraffic();},60000);
   function renderUnassigned(){if(window.RoamJourneyUI){window.RoamJourneyUI.renderPool();return;}const box=$('#unassigned-spots');box.replaceChildren();box.hidden=!(plan.unassigned.length||plan.unassignedRegions?.length);if(box.hidden)return;box.append(make('h3','','仍留在心愿清单的计划'),make('p','','已保留未能安排的景点或地区，不会静默丢弃。可增加天数或减少地区。'));const list=make('ul');plan.unassigned.forEach(id=>list.append(make('li','',A.get(id).name)));plan.unassignedRegions.forEach(id=>list.append(make('li','',T.areas[id].label+'（尚未安排完整观光日）')));box.append(list);const edit=make('button','text-gold','修改计划 ↗');edit.type='button';edit.addEventListener('click',()=>showForm(true));box.append(edit);}
-  function renderResult(persist=true){
+  function renderResult({persist=true,assessed=false}={}){
+    if(!assessed)assessAfterEdit();
     if(!activeTrip){activeTrip={id:plan.tripId||window.RoamTripLibrary.id(),title:plan.title||D.get(plan.settings.area).city+' · '+plan.settings.days+'天旅行',startDate:plan.settings.startDate||'',mode:plan.planningMode==='manual'?'manual':'ai',settings:plan.settings};
       plan.tripId=activeTrip.id;
       const previous=window.RoamTripLibrary.get(activeTrip.id);
@@ -208,7 +251,7 @@
       generated.planningMode='ai';generated.settings.planningMode='ai';
       if(activeTrip){generated.tripId=activeTrip.id;generated.title=activeTrip.title;generated.settings.startDate=activeTrip.startDate;}
       if(plan&&!style){generated.days.forEach((d,i)=>{if(plan.days[i]?.note)d.note=plan.days[i].note;});}
-      plan=generated;settings=plan.settings;area=settings.area;if(activeTrip)activeTrip.mode='ai';checkStorage(S.setDraft(settings));storePlan(true,style?'选用'+style:'AI重新安排');route('result',true);renderResult(false);$('#result-section').inert=false;focusSection('#result-title');const pendingNames=(plan.unassigned||[]).map(id=>window.RoamAttractions.get(id)?.name).filter(Boolean);
+      plan=generated;settings=plan.settings;area=settings.area;if(activeTrip)activeTrip.mode='ai';storePlan({label:style?'选用'+style:'AI重新安排',syncDraft:true});route('result',true);renderResult({persist:false});$('#result-section').inert=false;focusSection('#result-title');const pendingNames=(plan.unassigned||[]).map(id=>window.RoamAttractions.get(id)?.name).filter(Boolean);
       toast(pendingNames.length?'已生成行程，'+pendingNames.slice(0,2).join('、')+(pendingNames.length>2?'等 '+pendingNames.length+' 个地点':'')+'在「待安排」中。':'AI 草案已生成，正在查询各日交通并核验实际负荷。');
   }
   async function generate(override=null,compare=false){
@@ -304,12 +347,15 @@
     const ok=window.RoamTripLibrary.save(payload,{revision,label});if(!ok)notify('旅行记录保存失败，可能存储空间不足。当前编辑仍保留，请先导出行程。');return ok;
   }
   // Persist both formats once per edit. Rendering a saved revision must not save it again.
-  function storePlan(revision=false,label){checkStorage(S.setPlan(plan));return persistTrip(revision,label);}
+  function storePlan({label,syncDraft=false}={}){
+    checkStorage(S.setPlan(plan,{syncDraft}));
+    return persistTrip(Boolean(label),label);
+  }
   function replaceCurrent(next,label){
     const candidate=R.validatePlan(next);if(!candidate){toast('行程格式无效，未采用。');return false;}
     if(window.RoamOuting&&!window.RoamOuting.permits(plan,candidate)){toast(progressWarning);return false;}
     plan=candidate;plan.savedAt=null;if(plan.ai)plan.ai.edited=true;settings=plan.settings;
-    stopTraffic();assessAfterEdit();checkStorage(S.setDraft(settings));storePlan(true,label);renderResult(false);return true;
+    stopTraffic();assessAfterEdit();storePlan({label:label||'更新计划',syncDraft:true});renderResult({persist:false,assessed:true});return true;
   }
   window.RoamJourneyController={
     ensureTraffic:()=>startTraffic(),
@@ -340,12 +386,12 @@
       settings=R.normalize({...seed,area:value.area||settings.area,days:value.days,startDate:value.startDate,planningMode:value.mode,aiProfile:{}});
       area=settings.area;activeTrip={id:window.RoamTripLibrary.id(),title:value.title,startDate:value.startDate,mode:value.mode,settings};
       plan=null;checkStorage(S.setDraft(settings));
-      if(value.mode==='manual'){plan=window.RoamTripModel.create(settings,activeTrip);plan.tripId=activeTrip.id;storePlan();route('result',true);renderResult(false);}
+      if(value.mode==='manual'){plan=window.RoamTripModel.create(settings,activeTrip);plan.tripId=activeTrip.id;storePlan();route('result',true);renderResult({persist:false});}
       else{showForm(true);persistTrip();window.RoamJourneyUI?.render();}
     },
     reset(){stopTraffic();if(plan)S.removePlan(plan.settings.area);activeTrip=null;plan=null;settings=R.normalize({area});showForm(true);},
     open(id){
-      const trip=window.RoamTripLibrary.get(id);if(!trip)return;stopTraffic();activeTrip=trip;settings=R.normalize(trip.settings);area=settings.area;plan=trip.plan?R.validatePlan(trip.plan):null;
+      flushTraffic();const trip=window.RoamTripLibrary.get(id);if(!trip)return;stopTraffic();activeTrip=trip;settings=R.normalize(trip.settings);area=settings.area;plan=trip.plan?R.validatePlan(trip.plan):null;
       checkStorage(S.setDraft(settings));if(plan){route('result',true);renderResult();}
       else{
         showForm(true);
@@ -358,7 +404,7 @@
     saveDraft(){settings=readForm();checkStorage(S.setDraft(settings));persistTrip();},
     updateDetails(value){settings=R.normalize({...readForm(),days:value.days,startDate:value.startDate});if(activeTrip){activeTrip.title=value.title;activeTrip.startDate=value.startDate;}checkStorage(S.setDraft(settings));persistTrip();renderForm();window.RoamPlannerUI?.showStep(1);window.dispatchEvent(new Event('journey-details'));},
     rename(title){if(!activeTrip)return;activeTrip.title=title;if(plan)plan.title=title;persistTrip(true,'重命名');window.RoamJourneyUI?.render();},
-    restore(index){if(!activeTrip)return;const t=window.RoamTripLibrary.restore(activeTrip.id,index);if(t)this.open(t.id);},
+    restore(index){if(!activeTrip)return;flushTraffic();const t=window.RoamTripLibrary.restore(activeTrip.id,index);if(t)this.open(t.id);},
     addPersonal:()=>window.RoamPlaceSearch.open('other'),
     setActiveDay(index){if(plan&&plan.days[index])plan.activeDay=index;},
     actions:{
@@ -401,7 +447,7 @@
     if(lastGenerationInput&&!$('#retry-ai-generation').hidden)generate(lastGenerationInput);
   });
   $('#edit-plan').addEventListener('click',()=>{settings=R.normalize({...plan.settings,selected:plan.settings.selected,mustVisit:plan.settings.mustVisit});showForm(true);});
-  $('#save-plan').addEventListener('click',()=>{plan.validation=R.recheck(plan);if(!plan.validation.valid){plan.warnings=R.warnings(plan);renderWarnings();toast('行程存在片区或时间冲突，请按每日提醒调整后保存。');return;}const pending=plan.days.some(needsVerification);plan.savedAt=new Date().toISOString();if(storePlan(true,'手动保存')){$('#save-status').textContent=pending?'参考草稿已保存 · 尚有交通或停留信息待确认':'已保存到当前浏览器 · 刷新可恢复此版本';toast(pending?'已保存参考草稿；仍有交通或停留信息待确认。':'行程已保存，可刷新恢复。');}else plan.savedAt=null;});
+  $('#save-plan').addEventListener('click',()=>{plan.validation=R.recheck(plan);if(!plan.validation.valid){plan.warnings=R.warnings(plan);renderWarnings();toast('行程存在片区或时间冲突，请按每日提醒调整后保存。');return;}const pending=plan.days.some(needsVerification);plan.savedAt=new Date().toISOString();if(storePlan({label:'手动保存'})){$('#save-status').textContent=pending?'参考草稿已保存 · 尚有交通或停留信息待确认':'已保存到当前浏览器 · 刷新可恢复此版本';toast(pending?'已保存参考草稿；仍有交通或停留信息待确认。':'行程已保存，可刷新恢复。');}else plan.savedAt=null;});
   $('#resume-plan').addEventListener('click',()=>{const saved=S.plan(area);if(saved){plan=saved;settings=plan.settings;route('result',true);renderResult();toast('已恢复上次保存的地区行程。');}});
   $('#regenerate-plan').addEventListener('click',()=>$('#regenerate-dialog').showModal());$('#cancel-regenerate').addEventListener('click',()=>$('#regenerate-dialog').close());
   $('#confirm-regenerate').addEventListener('click',()=>{$('#regenerate-dialog').close();generate(plan.settings);});
